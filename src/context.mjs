@@ -127,6 +127,11 @@ const TABLE = [
   //    实测上游 200，返回体 model 字段是 "deepseek-v4.1-flash-official"（不带日期，
   //    所以无法从响应判断是 1017 还是 1214；官方通道名就是这个）。
   ["deepseek-v4.1-flash-official", "deepseek-v4.1-flash-official", 1_000_000, { reasoning: true, tools: true, vision: true }],
+
+  // ── 2026-12-21 新槽位：hy4（上游独立模型，与 hy3-preview-agent-real 的 hy4-flash 不是同一个）
+  //    实测（HK，2026-12-21 05:2x）：槽位 hy4 → 200，响应体 model = "hy4"
+  //    能力（社区 Marvis-proxy 实测）：识图 / 工具 / reasoning；上下文 1M 来自腾讯云 TokenHub 的 Hy4 说明
+  ["hy4", "hy4", 1_000_000, { reasoning: true, tools: true, vision: true }],
 ]
 
 /**
@@ -228,6 +233,7 @@ export const SERVED_BY_SLOT = Object.freeze({
   "browser-auto": "deepseek-v4.1-flash-external",
   "app-auto": "deepseek-v4.1-flash-official",
   "deepseek-v4.1-flash-official": "deepseek-v4.1-flash-official",
+  "hy4": "hy4",
 })
 
 /**

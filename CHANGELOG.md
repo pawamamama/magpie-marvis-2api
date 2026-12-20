@@ -1,5 +1,14 @@
 # 更新记录
 
+## 0.3.5 — 2026-12-21
+
+### 新增 `hy4` 槽位（独立模型，不是 `hy4-flash`）
+
+- `hy4` 槽位实测上游 200，响应体 `model: "hy4"`；与 `hy3-preview-agent-real`（返回 `hy4-flash`）是两个模型
+- `TABLE` 尾部追加（前 20 条位置不动，数字下标别名不错位）；`SERVED_BY_SLOT` 登记
+- 能力：识图 / 工具 / reasoning（按社区 Marvis-proxy 的实测）；上下文 1M 取自腾讯云 TokenHub Hy4 说明
+- README「模型命名」表补一行；`docs/install.md` 模型节选更新为当前 21 个槽位
+
 ## 0.3.4 — 2026-12-18
 
 ### Linux / Windows 定时同步说明补全 + 配置目录自动找

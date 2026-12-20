@@ -60,7 +60,7 @@ magpie accounts          # ● marvis 账号1  令牌用量 24% …
 
 | | |
 |---|---|
-| **模型** | DeepSeek V4.1 Flash（主路由 + 防降级路由，**两条都能识图**）、DeepSeek V4 Flash、hy4-flash、HY-Vision 2.0 instruct —— **共 5 个对外模型**（Claude/GPT 槽位在免费号上无权限，已在 0.2.70 屏蔽） |
+| **模型** | DeepSeek V4.1 Flash（主路由 + 防降级路由 + official，都能识图）、Hy4 / Hy4 flash、Hy3 preview、HY-Vision 2.0 instruct、5 个 auto 路由、混元 / 其它 —— **共 21 个模型槽位**（Claude/GPT 三个槽位免费号无权限，照常列出、调用回 4130001；完整表见下方「模型命名」） |
 | **额度** | 一个号每天 1000 万**计费** token（缓存免费 + 输入输出五折，实际能跑 2000 万～5000 万+） |
 | **流式** | ✅ SSE 逐 token |
 | **思考** | ✅ `reasoning_content` 可见 |
@@ -286,6 +286,7 @@ magpie accounts                   # ● 在岗  ○ 待命（前面的用完自�
 | `glm-5v-turbo-thinking` / `memory-compress` | 同名 | 4130001 |
 | `kimi-k2.5` | 同名 | 5104002（RPC 报错） |
 | `deepseek-v4.1-flash-official` | 同名 | `deepseek-v4.1-flash-official`（官方通道，上游不回日期版本） |
+| `hy4` | 同名 | `hy4`（12-21 实测；独立模型，不是 hy4-flash） |
 
 **复现方法**（2026-12-17 定稿）：用插件自己的 `llmHeaders()` 生成请求头，再交给 **curl** 发 —
 关键不是 TLS 栈，而是 `scene: "agent_chat"` + `agentTag: "main"`（用 `preload_summary` /

@@ -160,14 +160,17 @@ curl -s http://127.0.0.1:3424/v1/chat/completions \
        "messages":[{"role":"user","content":"hi"}],"max_tokens":16}'
 ```
 
-**5 个对外模型**（0.2.70 起 Claude/GPT 槽位已在免费号上屏蔽）：
+**21 个模型槽位**（完整清单 / 显示名 / 实测返回见 README「模型命名」表；节选）：
 
 ```
-deepseek-v4.1-flash-1017                1M   主力
-deepseek-v4.1-flash-1017-antidowngrade  1M   防降级通道（账号被改路由时用它）
-deepseek-v4-flash-ga-260731             1M   旧快照
-hy4-flash                               1M   槽位内部名叫 hy3
-HY-Vision-2.0-instruct                  32K  唯一能识图
+DeepSeek-V4.1flash-1017           1M   主通道（槽位 deepseek-v4.1-flash-external）
+Deepseek-V4.1flash-261017         1M   防降级通道（槽位 deepseek-v4-pro-external）
+deepseek-v4.1-flash-official      1M   官方通道
+deepseek-v4flash-260731           1M   Hy3 preview
+Hy4 flash                         1M   槽位内部名叫 hy3-preview-agent-real
+hy4                               1M   独立模型 hy4（12-21 新增）
+HY-Vision-2.0-instruct            32K  视觉（12-21 起另有 hy4 也能识图）
+main / file / computer / browser / app-auto  入口路由
 ```
 
 旧名 `deepseek-v4-1-flash-261017`（连字符）和 `hy3` 仍可写，插件会自动归一，
