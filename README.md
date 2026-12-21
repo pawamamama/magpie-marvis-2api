@@ -65,7 +65,7 @@ magpie accounts          # ● marvis 账号1  令牌用量 24% …
 | **流式** | ✅ SSE 逐 token |
 | **思考** | ✅ `reasoning_content` 可见 |
 | **工具调用** | ✅ 完整 function calling |
-| **文生图** | ✅ `marvis-imagine`（A2A vedas.image，约 67s / 1024²，见下方「文生图」）|
+| **文生图** | ✅ `marvis-image`（A2A vedas.image，约 67s / 1024²，见下方「文生图」）|
 | **系统提示词** | ✅ 完全可替换（`messages[0]`） |
 
 > 如果 magpie 有全局「视觉模型」设置，建议指向 `marvis/HY-Vision-2.0-instruct`；
@@ -288,7 +288,7 @@ magpie accounts                   # ● 在岗  ○ 待命（前面的用完自�
 | `kimi-k2.5` | 同名 | 5104002（RPC 报错） |
 | `deepseek-v4.1-flash-official` | 同名 | `deepseek-v4.1-flash-official`（官方通道，上游不回日期版本） |
 | `hy4` | 同名 | `hy4`（12-21 实测；独立模型，不是 hy4-flash） |
-| `marvis-imagine` | 同名（文生图，不走 /chat） | —（A2A vedas.image，见「文生图」） |
+| `marvis-image` | 同名（文生图，不走 /chat） | —（A2A vedas.image，见「文生图」） |
 
 **复现方法**（2026-12-17 定稿）：用插件自己的 `llmHeaders()` 生成请求头，再交给 **curl** 发 —
 关键不是 TLS 栈，而是 `scene: "agent_chat"` + `agentTag: "main"`（用 `preload_summary` /
@@ -371,19 +371,19 @@ Start-ScheduledTask -TaskName "MarvisSyncServed_0630"  # 立刻试一次
 
 ## 文生图（插件供图 / magpie 的「图像生成」）
 
-`marvis-imagine` 是**图像生成模型**（不是对话模型）：走 Marvis 的 A2A `vedas.image` 接口，
+`marvis-image` 是**图像生成模型**（不是对话模型）：走 Marvis 的 A2A `vedas.image` 接口，
 不走 `/v1/chat/completions`。名字里的 `image` 是给 magpie 看的 —— 它按
 `DrawsID` / `ImagesAPI` 关键词把插件模型收进「设置 → 图像生成」选择器（HOOKS 十一之三）。
 
 **怎么用**
 
-1. magpie → 设置 → 模型 → **图像生成** → 选 `marvis-imagine`（不选不会出现入口）
+1. magpie → 设置 → 模型 → **图像生成** → 选 `marvis-image`（不选不会出现入口）
 2. 调 OpenAI 兼容的 `/v1/images/generations`（或客户端里的画图按钮）：
 
 ```bash
 curl -s http://127.0.0.1:3425/v1/images/generations \
   -H "Authorization: Bearer <magpie key>" -H "Content-Type: application/json" \
-  -d '{"model":"marvis-imagine","prompt":"一只坐在窗台上的橘猫，水彩风","size":"1024x1024","n":1}'
+  -d '{"model":"marvis-image","prompt":"一只坐在窗台上的橘猫，水彩风","size":"1024x1024","n":1}'
 ```
 
 返回标准 OpenAI images 形状：`{"created":…,"data":[{"b64_json":"…"}]}`。
@@ -394,7 +394,7 @@ curl -s http://127.0.0.1:3425/v1/images/generations \
 - 尺寸只认 `1024x1024` / `1024x768` 这种（写在提示词里传给上游）；`auto` 则让上游自己定
 - `n` 最多 4（逐个排队生成，时间翻倍）
 - 不支持 `images/edits`（返回 400）
-- 在**对话**里选 `marvis-imagine` 会得到本地 404（提示去「图像生成」里选它）
+- 在**对话**里选 `marvis-image` 会得到本地 404（提示去「图像生成」里选它）
 - 依赖账号的 Marvis 权益；被风控（4100404）时返回 429
 
 ## 首行改写（供应商卡片里的两个开关）

@@ -1,5 +1,15 @@
 # 更新记录
 
+## 0.3.9 — 2026-12-21
+
+### 文生图模型改回 `marvis-image`（不必靠名字过 ImagesAPI）
+
+- 依据 magpie `draw.go` 的 `DrawersOf` 插件分支：`DrawsID(m.ID) && ImagesAPI(m.ID) || imagesOnly(m.OutputModalities)`
+  —— 只要 `capabilities.output` 写明 **只有 image**（`{ text: false, image: true }`），就不需要名字里带 `imagine` 等关键词
+- `providerModels()` 对 `imageOutput` 模型输出 `output: { text: false, image: true }`；`staticModels()` 的 `modalities.output` 为 `["image"]`
+- 模型改名回 `marvis-image`；`marvis-imagine` 留在 LEGACY_DISPLAY_ALIASES 继续归一（0.3.7/0.3.8 已写好的配置不 400）
+- 验证：/api/settings 的 imageGenModels 出现 `marvis/marvis-image`；`/v1/images/generations` 200
+
 ## 0.3.8 — 2026-12-21
 
 ### 文生图的错误分流对齐宿主换账号口径

@@ -137,11 +137,11 @@ const TABLE = [
   //    ⚠ 名字里必须带 "image"：magpie 的 DrawsID / ImagesAPI 靠关键词把插件模型识别成「图像生成」
   //    （HOOKS 十一之三「插件供图」）。slot 只是占位，上游文生图接口不认模型名。
   //    在对话里选它会得到本地 404（loader 拦截，见 src/hooks/loader.mjs）。
-  ["marvis-imagine", "marvis-imagine", 8192, { imageOutput: true }],
+  ["marvis-image", "marvis-image", 8192, { imageOutput: true }],
 ]
 
 /** 图像生成模型的槽位/显示名（同一字符串）：magpie 按 id 里的 "image" 识别插件供图 */
-export const IMAGE_SLOT = "marvis-imagine"
+export const IMAGE_SLOT = "marvis-image"
 
 /**
  * 旧版存量的模型 ID 别名。
@@ -298,7 +298,7 @@ const LEGACY_DISPLAY_ALIASES = Object.freeze({
   "hunyuan-2.0-instruct-20251111": "hunyuan-2.0-instruct-20251111",
   "deepseek-v4-1-flash-261017-antidowngrade": "deepseek-v4-pro-external",
   "hy3": "hy3-preview-agent-real",
-  "marvis-image": "marvis-imagine",
+  "marvis-imagine": "marvis-image",
   // ⚠ 2026-12-17：main-auto 已作为独立槽位放出（TABLE 第 9 条），
   //   不再归一到主通道 —— 用户要能分别选入口路由和固定实例。
   "deepseek-v4-pro-202606": "deepseek-v4-pro-external",
@@ -389,7 +389,7 @@ export function staticModels() {
       attachment: Boolean(cap.vision),
       modalities: {
         input: cap.vision ? ["text", "image"] : ["text"],
-        output: ["text"],
+        output: cap.imageOutput ? ["image"] : ["text"],
       },
       tool_call: Boolean(cap.tools),
       reasoning: Boolean(cap.reasoning),
@@ -436,7 +436,10 @@ export function providerModels() {
           video: false,
           pdf: false,
         },
-        output: { text: true, ...(cap.imageOutput ? { image: true } : {}) },
+        // ⚠ 纯生图模型要写 text:false —— magpie 的 DrawersOf 对插件模型看
+        //   `imagesOnly(m.OutputModalities)`（output 有 image 且没有 text），满足它就不必
+        //   让模型名去匹配 ImagesAPI 的关键词表（那只认得 gpt-image/imagen/imagine/… 这类）。
+        output: cap.imageOutput ? { text: false, image: true } : { text: true },
       },
       ...(cap.reasoning && cap.efforts ? { variants: variantsOf(cap.efforts) } : {}),
       limit: { context, output: DEFAULT_OUTPUT },
