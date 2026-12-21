@@ -1,5 +1,14 @@
 # 更新记录
 
+## 0.3.11 — 2026-12-22
+
+### 开发文档：新增 docs/DEV-NOTES.md
+
+- 记录 0.3.x 新增能力的实现与实测：`hy4` 槽位、文生图 `marvis-image`（A2A vedas.image 协议 / 尺寸 / 超时链 / DrawersOf 判据）、
+  `classifyImageFailure` 错误分流、上游 model 名同步（sync-served + systemd/Windows timer）、多账号换号（drawOnAccounts）、
+  HK 部署步骤、发版流程（含沙盒直连 GitHub 不稳时走 HK 中转）、Minis 接入
+- AGENTS.md 文档地图加一行指向 docs/DEV-NOTES.md
+
 ## 0.3.10 — 2026-12-21
 
 ### 文生图超时 / 尺寸说明修正

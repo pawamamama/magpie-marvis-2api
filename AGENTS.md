@@ -243,6 +243,7 @@ node scripts/probe-vision.mjs <provider/model> …
 | README 九段结构 | 插件介绍页模板（用户只看它决定装不装） | 写 README 时 |
 | [CHECKLIST.md](./CHECKLIST.md) | 两张勾选表：交付前 / 发版前 | 两个交付门 |
 | [CHANGELOG.md](./CHANGELOG.md) | 本模板自己的更新记录（格式即范例） | 找「为什么这样改」 |
+| [docs/DEV-NOTES.md](./docs/DEV-NOTES.md) | **本仓库 0.3.x 新增能力**：hy4 槽位、文生图 `marvis-image`（A2A vedas.image）、错误分流、上游模型名同步；实测数据与部署/发版要点 | 改这几块代码时、或交接给下一个维护者时 |
 
 ---
 
