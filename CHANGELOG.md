@@ -1,5 +1,18 @@
 # 更新记录
 
+## 0.3.8 — 2026-12-21
+
+### 文生图的错误分流对齐宿主换账号口径
+
+- `classifyImageFailure()`（`src/marvis/image.mjs`）：
+  - 402 / 3000001「token 不足」→ **429 quota_exhausted**（之前是 502：宿主不会换账号）
+  - 401 / 4100403 → **401 sign_in_expired** + `X-Magpie-Sign-In: expired`（之前是 503：宿主会把整个 provider 当成挂了、连坐其它账号）
+  - 403 + 4100404 风控 → 429（原有）；403 + 4100406 非法请求 → 403 content_filtered 透传
+  - 其它 4xx 原样透传；5xx → 502
+- `handleImageRequest` 把 `signIn` 写成 `X-Magpie-Sign-In` 头
+- 轮询阶段遇到 401/402/403/429 也会立刻按上面分流（之前会一直等到 300 秒超时）；任务 FAILED 的说明里带额度/风控字样同样归到 429
+- `tests/image.test.mjs` 增补 classifyImageFailure 用例
+
 ## 0.3.7 — 2026-12-21
 
 ### 文生图模型改名 `marvis-imagine`（magpie 的 ImagesAPI 判据不认 `image` 结尾）

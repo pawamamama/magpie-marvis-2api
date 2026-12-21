@@ -37,12 +37,50 @@ export class ImageError extends Error {
    * @param {string} code
    * @param {string} message
    */
-  constructor(status, code, message) {
+  constructor(status, code, message, signIn) {
     super(message)
     this.name = "ImageError"
     this.status = status
     this.code = code
+    /** 非空时 loader 会带上 X-Magpie-Sign-In（"expired" 让宿主把这个账号标为登录失效） */
+    if (signIn) this.signIn = signIn
   }
+}
+
+/**
+ * 把上游 HTTP 状态 + 响应文本分成宿主看得懂的信号。
+ *
+ * ⚠ 必须与对话路径（loader.mjs 的错误分流）一致，否则生图不会跟着换账号：
+ *   · 402 / 3000001「token 不足」→ **429**（quota_exhausted）：宿主换下一个账号。
+ *     402 原样给出去的话宿主当「该付费了」直接甩给用户，既不换号也不重试。
+ *   · 401 / 4100403 → 401 + signIn=expired：宿主把这个账号标为登录失效（只影响它自己）。
+ *     给 5xx 会让宿主把整个 provider 当挂了，把还有额度的账号一起停掉。
+ *   · 403 + 4100404（风控）→ 429：4xx 才算「这个账号这次不行」，宿主按路由换下一个。
+ *   · 其余 4xx 原样透传（403 非法请求 = 内容过滤，不是账号问题，换号也没用）。
+ *   · 5xx → 502：交给宿主重试 / 换 provider。
+ *
+ * @param {number} status
+ * @param {string} text
+ * @returns {ImageError}
+ */
+export function classifyImageFailure(status, text) {
+  const body = String(text ?? "")
+  if (status === 402 || /3000001|token\s*不足|额度不足/i.test(body)) {
+    return new ImageError(429, "quota_exhausted", "这个 Marvis 账号今天的令牌额度已用完（上游 402 / 3000001），交给宿主换下一个账号。")
+  }
+  if (status === 401 || /4100403|登录态过期/.test(body)) {
+    return new ImageError(401, "sign_in_expired", "Marvis 登录态已过期，请重新登录。", "expired")
+  }
+  if (status === 403 && /4100404|风控/.test(body)) {
+    return new ImageError(429, "image_risk_blocked", "文生图被上游风控（4100404），稍后再试或换个账号。")
+  }
+  if (status === 403 && /非法请求|permission_error/i.test(body)) {
+    return new ImageError(403, "content_filtered", `上游判定内容违规（4100406）：${body.slice(0, 200)}`)
+  }
+  if (status >= 400 && status < 500) {
+    return new ImageError(status, "image_submit_failed", `提交生图任务失败（HTTP ${status}）：${body.slice(0, 200)}`)
+  }
+  return new ImageError(502, "image_submit_failed", `提交生图任务失败（HTTP ${status}）：${body.slice(0, 200)}`)
 }
 
 /**
@@ -206,13 +244,7 @@ async function submitTask(acct, conversationId, promptText, signal) {
   }
   if (!response.ok) {
     const text = await response.text().catch(() => "")
-    if (response.status === 401 || /4100403|登录态过期/.test(text)) {
-      throw new ImageError(503, "image_signin_expired", "Marvis 登录态已过期，请重新登录。")
-    }
-    if (response.status === 403 && /4100404|风控/.test(text)) {
-      throw new ImageError(429, "image_risk_blocked", "文生图被上游风控（4100404），稍后再试或换个账号。")
-    }
-    throw new ImageError(502, "image_submit_failed", `提交生图任务失败（HTTP ${response.status}）：${text.slice(0, 200)}`)
+    throw classifyImageFailure(response.status, text)
   }
   return readTaskIdFromSse(response)
 }
@@ -248,6 +280,12 @@ async function waitForArtifacts(acct, conversationId, taskId, signal) {
       if (err?.name === "AbortError") throw err
       return null
     })
+    if (response && !response.ok) {
+      const text = await response.text().catch(() => "")
+      if (response.status === 401 || response.status === 402 || response.status === 403 || response.status === 429) {
+        throw classifyImageFailure(response.status, text)
+      }
+    }
     if (response && response.ok) {
       const frame = await response.json().catch(() => null)
       const state = String(frame?.result?.status?.state ?? "").toUpperCase()
@@ -262,6 +300,14 @@ async function waitForArtifacts(acct, conversationId, taskId, signal) {
         const detail =
           (frame?.result?.status?.message?.parts ?? []).map((part) => part.text).filter(Boolean).join(" ") ||
           state
+        // 任务 FAILED 的说明里偶尔也带着额度/风控的字样：能认出来就按那套分流，
+        // 认不出来就是普通的上游失败（502，不是账号问题）
+        if (/3000001|token\s*不足|额度不足/.test(detail)) {
+          throw new ImageError(429, "quota_exhausted", `这个 Marvis 账号今天的令牌额度已用完：${detail.slice(0, 200)}`)
+        }
+        if (/4100404|风控/.test(detail)) {
+          throw new ImageError(429, "image_risk_blocked", `文生图被上游风控（4100404）：${detail.slice(0, 200)}`)
+        }
         throw new ImageError(502, "image_task_failed", `上游生图任务失败：${detail.slice(0, 200)}`)
       }
     }

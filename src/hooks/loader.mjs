@@ -308,7 +308,9 @@ async function handleImageRequest(creds, init, url) {
     )
   } catch (err) {
     if (err instanceof ImageError) {
-      return errorResponse(err.status, err.code, err.message)
+      // 登录失效要带 X-Magpie-Sign-In: expired —— 宿主据此只把这个账号标为失效，
+      // 不把它当「整个 provider 挂了」去冷却其它还有额度的账号
+      return errorResponse(err.status, err.code, err.message, err.signIn ? { "X-Magpie-Sign-In": err.signIn } : {})
     }
     if (err?.name === "AbortError") throw err
     return errorResponse(502, "image_failed", `文生图失败：${err?.message ?? err}`)

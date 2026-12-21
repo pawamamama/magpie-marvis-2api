@@ -6,7 +6,7 @@
 import test from "node:test"
 import assert from "node:assert/strict"
 
-import { buildImagePrompt, parseImageSize, ImageError } from "../src/marvis/image.mjs"
+import { buildImagePrompt, parseImageSize, ImageError, classifyImageFailure } from "../src/marvis/image.mjs"
 
 test("parseImageSize：x / × / * 都认，auto 与空值返回空文本", () => {
   assert.deepEqual(parseImageSize("1024x1024"), { text: "1024x1024", width: 1024, height: 1024 })
@@ -38,4 +38,34 @@ test("ImageError 带 status 与 code，方便 loader 翻成 HTTP 状态", () => 
   assert.equal(err.code, "image_risk_blocked")
   assert.equal(err.message, "风控")
   assert.equal(err.name, "ImageError")
+})
+
+test("classifyImageFailure：与宿主换账号口径一致（402/401/风控 → 换号；其它 4xx 透传；5xx → 502）", () => {
+  // 额度用完：上游经常是 402 或 3000001；宿主只认 429 才会换下一个账号
+  let e = classifyImageFailure(402, "")
+  assert.equal(e.status, 429); assert.equal(e.code, "quota_exhausted")
+  e = classifyImageFailure(400, '{"code":3000001,"msg":"用户名下token不足"}')
+  assert.equal(e.status, 429); assert.equal(e.code, "quota_exhausted")
+
+  // 登录失效：401 + signIn=expired（loader 会带 X-Magpie-Sign-In: expired）
+  e = classifyImageFailure(401, "")
+  assert.equal(e.status, 401); assert.equal(e.signIn, "expired")
+  e = classifyImageFailure(403, '{"code":4100403,"msg":"登录态过期"}')
+  assert.equal(e.status, 401); assert.equal(e.signIn, "expired")
+
+  // 风控 4100404 → 429（4xx 才会被宿主当成「这个账号这次不行」换号）
+  e = classifyImageFailure(403, '{"code":4100404,"msg":"请求被风控拦截"}')
+  assert.equal(e.status, 429); assert.equal(e.code, "image_risk_blocked")
+
+  // 非法请求 4100406（内容过滤）→ 403 原样，不引导换号
+  e = classifyImageFailure(403, '{"code":4100406,"msg":"非法请求"}')
+  assert.equal(e.status, 403); assert.equal(e.code, "content_filtered")
+
+  // 其它 4xx 透传状态码；5xx → 502
+  e = classifyImageFailure(404, "not found")
+  assert.equal(e.status, 404)
+  e = classifyImageFailure(500, "boom")
+  assert.equal(e.status, 502)
+  e = classifyImageFailure(503, "unavailable")
+  assert.equal(e.status, 502)
 })
