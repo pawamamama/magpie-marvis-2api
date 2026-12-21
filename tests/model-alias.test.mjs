@@ -14,7 +14,7 @@ test("数字 ID 按 TABLE 顺序映射到槽位名", () => {
   assert.equal(canonicalModelId("0"), "deepseek-v4.1-flash-external")
   assert.equal(canonicalModelId("7"), "hunyuan-turbos-vision")
   assert.equal(canonicalModelId("DeepSeek-V4.1flash-1017"), "deepseek-v4.1-flash-external", "真实模型名也要归一成槽位")
-  assert.equal(Object.keys(MODEL_ALIASES).length, 22)  // 2026-12-21 加 hy4 + marvis-image
+  assert.equal(Object.keys(MODEL_ALIASES).length, 22)  // 2026-12-21 加 hy4 + marvis-imagine
 })
 
 test("真实槽位名 / 未知 ID 原样返回", () => {

@@ -1,14 +1,23 @@
 # 更新记录
 
+## 0.3.7 — 2026-12-21
+
+### 文生图模型改名 `marvis-imagine`（magpie 的 ImagesAPI 判据不认 `image` 结尾）
+
+- magpie 的「图像生成」目录要同时过 `DrawsID` 与 `ImagesAPI`（`internal/catalog/catalog.go`）：
+  `ImagesAPI` 关键词表里有 `imagine` 而没有单独 `image` → `marvis-image` 进不了选择器
+- TABLE / IMAGE_SLOT 改为 `marvis-imagine`；`marvis-image` 留在 LEGACY_DISPLAY_ALIASES 继续归一
+- 验证：restart 后 `/api/settings` 的 `imageGenModels` 出现 `marvis/marvis-imagine`
+
 ## 0.3.6 — 2026-12-21
 
-### 新增文生图模型 `marvis-image`（A2A vedas.image，插件供图）
+### 新增文生图模型 `marvis-imagine`（A2A vedas.image，插件供图）
 
 - 新模块 `src/marvis/image.mjs`：`SendStreamingMessage` 提交 → SSE 取 `task.id` → `GetTask` 轮询（2s 后每 4s，上限 300s）
   → 带 Ual 头下载产物 → base64
 - loader 拦截 `/v1/images/generations`，回 OpenAI images 形状 `{created, data:[{b64_json}]}`；`images/edits` 返回 400
-- 对话请求里选 `marvis-image` → 本地 404（提示去「图像生成」里选）
-- `TABLE` 加 `marvis-image`（id 含 `image`，满足 magpie 的 `DrawsID` / `ImagesAPI` 判据）；
+- 对话请求里选 `marvis-imagine` → 本地 404（提示去「图像生成」里选）
+- `TABLE` 加 `marvis-imagine`（id 含 `image`，满足 magpie 的 `DrawsID` / `ImagesAPI` 判据）；
   `capabilities.output.image = true`
 - 实测：HK 真实账号 1024×1024 约 67 秒出图（提交→轮询→产物可用）
 - README 增「文生图」一节；NOTICE.md 记录思路来源（yy158358/Marvis-proxy-public，MIT）
