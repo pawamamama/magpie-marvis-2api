@@ -38,7 +38,7 @@ magpie plugin add github:try2223/magpie-marvis-2api
 ```bash
 magpie plugin list
 # magpie-marvis-2api  on
-#   marvis (腾讯 Marvis TENCENT, 8 models)  not signed in
+#   marvis (腾讯 Marvis TENCENT, 22 models)  not signed in
 ```
 
 ---
@@ -147,7 +147,7 @@ magpie accounts
 
 ```bash
 magpie quota                # 额度
-magpie plugin list          # 8 models + signed in
+magpie plugin list          # 22 models + signed in
 ```
 
 打一发（端口和 key 换成你自己的）：
@@ -160,7 +160,7 @@ curl -s http://127.0.0.1:3424/v1/chat/completions \
        "messages":[{"role":"user","content":"hi"}],"max_tokens":16}'
 ```
 
-**21 个模型槽位**（完整清单 / 显示名 / 实测返回见 README「模型命名」表；节选）：
+**22 个模型槽位**（完整清单 / 显示名 / 实测返回见 README「模型命名」表；节选）：
 
 ```
 DeepSeek-V4.1flash-1017           1M   主通道（槽位 deepseek-v4.1-flash-external）
@@ -171,6 +171,7 @@ Hy4 flash                         1M   槽位内部名叫 hy3-preview-agent-real
 hy4                               1M   独立模型 hy4（12-21 新增）
 HY-Vision-2.0-instruct            32K  视觉（12-21 起另有 hy4 也能识图）
 main / file / computer / browser / app-auto  入口路由
+marvis-image                      8K   文生图（A2A vedas.image，不走 /chat；选「图像生成」用）
 ```
 
 旧名 `deepseek-v4-1-flash-261017`（连字符）和 `hy3` 仍可写，插件会自动归一，

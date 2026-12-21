@@ -268,7 +268,7 @@ magpie accounts                   # ● 在岗  ○ 待命（前面的用完自�
 
 腾讯内部给同一个模型准备了几个名字，**只有一部分能当 `model` 传**。2026-12-07 实测：
 
-| 对外显示名（你看到的） | 插件发给上游的 `model`（槽位） | 上游返回的真实模型（2026-12-17 实测） |
+| 对外显示名（你看到的） | 插件发给上游的 `model`（槽位） | 上游返回的真实模型（2026-12-21 更新） |
 |---|---|---|
 | `DeepSeek-V4.1flash-1017` | `deepseek-v4.1-flash-external` | `deepseek-v4.1-flash-external` |
 | `Deepseek-V4.1flash-261017` | `deepseek-v4-pro-external` | `deepseek-v4.1-flash-external` |
@@ -295,10 +295,11 @@ magpie accounts                   # ● 在岗  ○ 待命（前面的用完自�
 `auto_discovery` 会稳定 403 `4100404`，且 `bus_info.model` 必须与 body 的 `model` 一字不差）：
 
 ```bash
-cd /opt/magpie-marvis-2api
-HOME=/opt/magpie MARVIS_USKEY_URL=http://127.0.0.1:4617/uskey \
+cd <插件目录>
+MARVIS_USKEY_URL=http://127.0.0.1:4617/uskey \
   node scripts/probe-upstream-model.mjs <槽位> [更多槽位...]
 ```
+（magpie 的配置目录不在 `~/.config/magpie` 时，在命令前加 `HOME=<magpie 用户的 home>`。）
 
 **上游返回的 model 名会变**（12-17 → 12-18 就改过一轮）。`SERVED_BY_SLOT` 过期会让面板
 把正常请求误判成 moved。同步一条命令：
@@ -311,7 +312,7 @@ node scripts/sync-served.mjs --write    # 探测全部槽位 → 写回 SERVED_B
 
 **让服务器自己定时盯**（改了名字 → 写回 → 重启 magpie）。
 
-下面 `<插件目录>`：zip 解到 `/opt/magpie-marvis-2api` 的就是它；用 `magpie plugin add`
+下面 `<插件目录>`：zip 解开的目录，或 `magpie plugin add` 装到的目录；用 `magpie plugin add`
 装的在 `~/.config/magpie/plugins/node_modules/magpie-marvis-2api`。
 
 **Linux（systemd timer，每 6 小时 00/06/12/18:30）**
@@ -325,11 +326,11 @@ cp deploy/systemd/marvis-sync-served.{service,timer} /etc/systemd/system/
 systemctl daemon-reload
 systemctl enable --now marvis-sync-served.timer
 systemctl list-timers marvis-sync-served.timer      # 看下次触发时间
-/opt/magpie-marvis-2api/scripts/sync-served-cron.sh # 也可以手动跑一次
+<插件目录>/scripts/sync-served-cron.sh              # 也可以手动跑一次
 ```
 
 - 日志 `/var/log/marvis-sync-served.log`
-- 脚本会自己找 magpie 配置目录（`$HOME/.config/magpie`、`/opt/magpie/.config/magpie`）；
+- 脚本会自己找 magpie 配置目录（`$HOME/.config/magpie` 等候选）；
   都不对就在 service 里加 `Environment=MAGPIE_CONFIG=/…/magpie`
 - 日志写到别处：`Environment=MARVIS_SYNC_LOG=/path/to/log`
 
