@@ -19,10 +19,17 @@ const IMAGE_BASE = `${BASE}/marvis-vedas-image`
 /** JSON-RPC 端点：提交与轮询都打这里 */
 const IMAGE_RPC = `${IMAGE_BASE}/rpc`
 
-/** 轮询节奏：首查 2 秒后，之后每 4 秒；总时长上限 300 秒（实测 67s，留足余量） */
+/**
+ * 轮询节奏：首查 2 秒后，之后每 4 秒。
+ *
+ * 总时长上限 15 分钟：magpie 自己的「图像生成超时」默认 5 分钟（settings.imageTimeout 可设 1~60 分钟），
+ * 到点它会 abort 这次请求（init.signal → AbortError），我们跟着停就行；
+ * 这里留 15 分钟是为了「用户把 magpie 的超时调大」时我们也跟着等，而不是在 300 秒处先自己放弃。
+ * 实测：512² 57s、1024² 57~78s、1280×720 66s、1024×1536 94s、2048² 91s。
+ */
 const POLL_FIRST_MS = 2_000
 const POLL_EVERY_MS = 4_000
-const POLL_DEADLINE_MS = 300_000
+const POLL_DEADLINE_MS = 900_000
 
 /**
  * 文生图失败。`status` 由调用方转成 HTTP 状态：
