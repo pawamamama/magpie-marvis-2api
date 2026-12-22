@@ -39,8 +39,8 @@ OpenCode —— 不用 API key，用你的 **QQ 或微信** 登录。
 
 ```bash
 # ① 装插件（zip 解开的目录最稳；npm 未发布时用 github:）
-unzip magpie-marvis-2api-0.2.98.zip -d ~/magpie-marvis-2api-0.2.98
-magpie plugin add ~/magpie-marvis-2api-0.2.98
+unzip magpie-marvis-2api-0.3.16.zip -d ~/magpie-marvis-2api-0.3.16
+magpie plugin add ~/magpie-marvis-2api-0.3.16
 
 # ② 出票：**不需要任何配置**
 #    插件内建纯 JS 实现，装完就能用。
@@ -51,10 +51,16 @@ magpie plugin login marvis
 
 # ④ 验证
 magpie accounts          # ● marvis 账号1  令牌用量 24% …
+
+# ⑤ ⚠ 必做：单账号每分钟请求数 = 20
+#    magpie 面板 → 供应商 → marvis → 编辑 → 高级（Concurrency）→ Requests per minute → 20
+#    见下文「⚠ 一定要设：单账号每分钟请求数（maxRPM）」
 ```
 
 > ⚠ **别用 `.tgz` 装**：`magpie plugin add xxx.tgz` 会报
 > `exports no OpenCode plugin function`（它把压缩包当 JS 模块读了）。
+
+> ⚠ **429 风控和 maxRPM 的来龙去脉**：见下面「⚠ 一定要设：单账号每分钟请求数（maxRPM）」一节。
 
 ## 它能给你什么
 
@@ -201,6 +207,38 @@ magpie accounts                   # ● 在岗  ○ 待命（前面的用完自�
 `"on": true|false`，改完重启 magpie。
 
 额度是**按号**算的（每号每天 1000 万计费 token），换号不共享。
+
+## ⚠ 一定要设：单账号每分钟请求数（maxRPM）
+
+**上游 Marvis 对「同一个账号短时间请求量突增」有风控**：实测约 **20 次/分钟** 就会吃到
+`403 4100404`（插件把它映射成 `429 risk_blocked`，magpie 会换下一个账号；但被风控的那台设备
+可能要被封很久：我们见过一台设备被封十几个小时还没解）。
+
+**装完插件马上设：** magpie 面板 → **供应商** → **marvis** → **编辑** → 高级（Concurrency）
+→ **Requests per minute → 20** → 保存。
+
+- 这是 magpie 的 provider 级 **`maxRPM`**：每个账号（key）在滚动 60 秒窗口内最多发多少请求，多了排队等。
+- **不能靠插件预设**：magpie 的插件契约（`internal/plugin/host.js` 的 `declared()`）只认
+  `maxConcurrency` / `maxAccounts`，**没有 `maxRPM`** —— 已提
+  [yetone/magpie#11105](https://github.com/yetone/magpie/issues/11105)。等它支持后插件才能带默认值。
+- 也可以直接改配置文件（停 magpie 后）：`~/.config/magpie/providers.json` 的 marvis 条目加 `"maxRPM": 20`，
+  再起 magpie。
+- 别设太大（>30 基本没用，突发还是会中），也别设太小（<10 会让正常对话经常排队）。**20 左右**。
+- **不是每个账号都设**：`maxRPM` 是 provider 级字段，对 marvis 的所有账号生效；
+  其它 provider 不用跟着设。
+
+**429 是什么**
+
+插件返回给 magpie 的 429 分两种（都表示「这个账号这次不行」→ magpie 换号）：
+
+| error.code | 上游 | 意思 |
+|---|---|---|
+| `risk_blocked` | 403 + `4100404`「请求被风控拦截」 | 设备指纹 / 出口 IP / 请求量 触发的风控；**调低每分钟请求数**、换出口、或等 |
+| `quota_exhausted` | 402 / `3000001` | 该账号当天令牌额度用完 |
+
+**自动换设备（0.3.13+）**：同一账号连续被 `4100404` 超过 **120 分钟** 仍未解封，插件会自动给它
+换一台算法生成的虚拟设备（新 MAC → 新 qimei36），一次成功应答就清零计时。
+（`MARVIS_ROTATE_AFTER_MIN` / `MARVIS_ROTATE_COOLDOWN_MIN` / `MARVIS_ROTATE_MAX_DAY` 可调。）
 
 ## 并发（concurrency）
 
@@ -403,7 +441,7 @@ curl -s http://127.0.0.1:3425/v1/images/generations \
 - `n` 最多 4（逐个排队生成，时间翻倍）
 - 不支持 `images/edits`（返回 400）
 - 在**对话**里选 `marvis-image` 会得到本地 404（提示去「图像生成」里选它）
-- 依赖账号的 Marvis 权益；被风控（4100404）时返回 429
+- 依赖账号的 Marvis 权益；被风控（4100404）时返回 `429 risk_blocked`（**先看上面的 maxRPM 一节**）
 
 ## 首行改写（供应商卡片里的两个开关）
 

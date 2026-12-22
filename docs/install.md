@@ -25,8 +25,8 @@ qimei36         内建，按账号自动派生（0.2.85 起）
 
 ```bash
 # ① 下载 Release 里的 zip，解开指向目录（不需要 git、不需要 npm 账号）
-unzip magpie-marvis-2api-0.2.97.zip -d ~/magpie-marvis-2api-0.2.97
-magpie plugin add ~/magpie-marvis-2api-0.2.97
+unzip magpie-marvis-2api-0.3.16.zip -d ~/magpie-marvis-2api-0.3.16
+magpie plugin add ~/magpie-marvis-2api-0.3.16
 
 # ② 直接从 GitHub
 magpie plugin add github:try2223/magpie-marvis-2api
@@ -87,23 +87,6 @@ systemctl daemon-reload && systemctl restart magpie
 
 多个账号之间互相独立，不会因为共用设备被上游判定为批量操作。
 
-### 可选：绑定真机指纹
-
-如果你有一份真实 Marvis 客户端的 `qimei36`（36 位十六进制），想让某个号用它：
-
-```bash
-# 写进出票桥的配置（只影响配了出票桥的部署）
-export MARVIS_QIMEI36=<36 位>
-```
-
-规则是**只绑一个号**（首个来请求的账号），其余账号仍走派生设备。
-删掉那个号后真机值闲置，该号加回来会自动恢复。
-
-> **红线**：同一台真机设备不要同时挂太多号 ——
-> 表现是「刚还能用，突然所有请求 403 4100404」。
-
----
-
 ## 4. 登录
 
 ```bash
@@ -132,6 +115,25 @@ magpie plugin login marvis
 magpie accounts
 # ● marvis  账号1  令牌用量 24% (2,434,217 / 10,000,000)  ↻13h
 ```
+
+---
+
+## 4.5 必做：单账号每分钟请求数 = 20（maxRPM）
+
+上游对同账号请求量突增有风控（约 **20 次/分钟** 就会 `403 4100404`，插件显示成 429）。
+**装完插件请马上设：**
+
+```
+magpie 面板 → 供应商 → marvis → 编辑 → 高级（Concurrency）→ Requests per minute → 20 → 保存
+```
+
+- 这是 magpie 的 `maxRPM`（每账号滚动 60 秒窗口）
+- 插件**没法自带默认值**（magpie 插件契约没有 `maxRPM` 字段，见 yetone/magpie#11105）
+- 也可以停 magpie 改 `~/.config/magpie/providers.json`：marvis 条目加 `"maxRPM": 20` 再起
+- 不要设太大（>30 基本没用），不要设太小（<10 会经常排队），20 左右
+
+`429` 的两种来源、自动换设备（0.3.13+，连续 120 分钟 4100404 → 自动换设备）见 README
+「⚠ 一定要设：单账号每分钟请求数（maxRPM）」一节。
 
 ---
 

@@ -7,7 +7,7 @@
 
 ## 你要做的事
 
-把 `magpie-marvis-2api-0.2.93.zip` 装进用户已有的 magpie，然后引导用户登录。
+把 `magpie-marvis-2api-0.3.16.zip` 装进用户已有的 magpie，然后引导用户登录。
 
 **前提**：magpie 已经装好并在运行。如果 `magpie --version` 报错，先停下来告诉用户「需要先装 magpie」，不要自己去装。
 
@@ -29,8 +29,8 @@ magpie --version
 ### 第二步：解压并安装
 
 ```bash
-unzip magpie-marvis-2api-0.2.93.zip -d ~/magpie-marvis-2api-0.2.93
-magpie plugin add ~/magpie-marvis-2api-0.2.93
+unzip magpie-marvis-2api-0.3.16.zip -d ~/magpie-marvis-2api-0.3.16
+magpie plugin add ~/magpie-marvis-2api-0.3.16
 ```
 
 判断成功：命令退出码为 0，没有 `exports no opencode plugin function` 这类报错。
@@ -74,6 +74,19 @@ magpie accounts
 - 显示额度数字 → 出票正常（额度是问上游拿的，拿得到说明凭证有效）
 - 显示 `令牌用量 0%` → 也正常，新号还没用
 
+### 第四步半（必做）：设单账号每分钟请求数 = 20
+
+告诉用户（或自己）在 magpie 面板里设：
+
+```
+面板 → 供应商 → marvis → 编辑 → 高级（Concurrency）→ Requests per minute → 20 → 保存
+```
+
+也可以停 magpie 改 `~/.config/magpie/providers.json`：marvis 条目加 `"maxRPM": 20` 再起 magpie。
+
+为什么：Marvis 上游对同账号每秒/每分钟请求突增有风控，约 20 次/分钟就会 `403 4100404`
+（插件会把它显示成 429）。插件没法自带这个默认值（magpie 插件契约没有 maxRPM 字段），必须手动设。
+
 ### 第五步：跑一次真实对话
 
 ```bash
@@ -84,7 +97,7 @@ curl -s http://127.0.0.1:3425/v1/chat/completions \
 ```
 
 - 返回 200 且带 `choices` → 全通了
-- 返回 402 或 429 → 额度问题，不是安装问题
+- 返回 402 或 429 → 先看是不是没设 maxRPM（见上面「第四步半」）；429 也可能是额度用完
 - 返回 403 带 `4100404` → 出票异常，看下面的排错
 
 ---
@@ -136,7 +149,7 @@ journalctl -u magpie -n 50 --no-pager | grep -i "marvis\|qimei"
 
 这是上游风控或出票问题。依次确认：
 
-1. 版本是不是 0.2.85 以上（`grep version ~/magpie-marvis-2api-0.2.93/package.json`）
+1. 版本是不是 0.2.85 以上（`grep version ~/magpie-marvis-2api-0.3.16/package.json`）
 2. 同一台机器有没有跑两份 magpie（会互相踩设备指纹）
 3. 等待 5 分钟后重试一次（偶发风控会自己恢复）
 
