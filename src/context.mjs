@@ -233,22 +233,21 @@ export const PLUGIN_OPTIONS = Object.freeze([
  * 没列出的槽位：上游回什么就用什么（探针原样比较）。
  */
 export const SERVED_BY_SLOT = Object.freeze({
-  // 2026-12-18 22:2x 直连上游实测（上游会改返回的 model 名；改了就跑 scripts/sync-served.mjs）
+  // 2026-12-22 由 scripts/sync-served.mjs 自动同步（上游改返回的 model 名时重跑）
   "deepseek-v4.1-flash-external": "deepseek-v4.1-flash-external",
   "deepseek-v4-pro-external": "deepseek-v4.1-flash-external",
   "hy3-preview-agent": "deepseek-v4-flash-volcengine",
   "hy3-preview-agent-real": "hy4-flash",
   "hunyuan-turbos-vision": "HY-Vision-2.0-instruct",
-  // 入口路由：服务端按任务难度挑模型，响应体只回 "default"
   "main-auto": "default",
   "venus-vision-llm": "server:279790",
-  // auto 家族（2026-12-18 实测）
   "file-auto": "deepseek-v4.1-flash-external",
   "computer-auto": "deepseek-v4.1-flash-external",
   "browser-auto": "deepseek-v4.1-flash-external",
   "app-auto": "deepseek-v4.1-flash-official",
   "deepseek-v4.1-flash-official": "deepseek-v4.1-flash-official",
   "hy4": "hy4",
+  "deepseek-v4-flash-volcengine": "deepseek-v4-flash-volcengine",
 })
 
 /**
