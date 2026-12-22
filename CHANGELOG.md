@@ -1,5 +1,17 @@
 # 更新记录
 
+## 0.3.13 — 2026-12-22
+
+### 风控持续未解封 → 自动换设备
+
+- `src/marvis/fingerprint.mjs`：新增 `noteRiskBlocked()` / `clearRiskBlocked()` / `rotationDue()`
+  - 上游 4100404（`risk_blocked`）时记下该账号首次被风控时间；持续 ≥ 15 分钟未解封 → 用新随机 MAC 生成新 qimei36，写回 qimei 缓存，下次请求走新设备
+  - 成功应答后清零计时；两次轮换至少隔 30 分钟，每账号 24h 最多 4 次（`MARVIS_ROTATE_AFTER_MIN` / `MARVIS_ROTATE_COOLDOWN_MIN` / `MARVIS_ROTATE_MAX_DAY`）
+  - 状态文件 `marvis-risk-rotate.json`（magpie 配置目录）
+- `src/hooks/loader.mjs`：风控 429 分支调用 `noteRiskBlocked(creds.openid)`（换成功时在报错文案里提示）；成功响应调用 `clearRiskBlocked(creds.openid)`
+- `tests/fingerprint-rotate.test.mjs`：rotationDue 的阈值/冷却/每日上限用例（7 条）
+- README：设备指纹一节补充自动换设备说明
+
 ## 0.3.12 — 2026-12-22
 
 ### 去掉真机设备指纹：设备一律算法生成

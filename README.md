@@ -178,9 +178,11 @@ POST /uskey   {"bus_info": "…", "guid": "…"}  →  {"uskey": "…", "qimei36
 `qimei36` 与 uskey 必须同源（同一台设备），否则上游判 403；
 同一 qimei36 挂多个号会被上游看成"一台设备批量操作"，所以按账号各一台。
 
-某台设备的 qimei36 若被上游风控（403 4100404），换一台生成的设备即可：
-删掉 `marvis-qimei-cache.json` 里该 openid 的记录（以及出票桥的 `qimei-devices.json`），
-下一次请求会为它生成一台新设备。
+某台设备的 qimei36 若被上游风控（403 4100404），换一台生成的设备即可。
+插件会自动做：同一账号连续被风控（4100404）超过 15 分钟仍未解封 → 给它换一台新的
+算法生成设备（新 MAC → 新 qimei36，写回 `marvis-qimei-cache.json`），下次请求生效；
+一次成功应答就把计时清零。每账号 24 小时最多轮换 4 次、两次之间至少隔 30 分钟
+（`MARVIS_ROTATE_AFTER_MIN` / `MARVIS_ROTATE_COOLDOWN_MIN` / `MARVIS_ROTATE_MAX_DAY` 可调）。
 见 [docs/uskey-service.md](./docs/uskey-service.md)。
 
 ## 一个 uskey 只能用两次

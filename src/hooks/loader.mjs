@@ -11,6 +11,7 @@
 
 import { BASE_V1, DEFAULT_MODEL, DISPLAY_BY_SLOT, PROVIDER, canonicalModelId, isUnavailableModel, FIRST_LINE_OPTION_KEY, KNOWN_WIRE_MODELS, IMAGE_SLOT } from "../context.mjs"
 import { llmHeaders } from "../marvis/protocol.mjs"
+import { noteRiskBlocked, clearRiskBlocked } from "../marvis/fingerprint.mjs"
 import { ImageError, generateImages } from "../marvis/image.mjs"
 import { normalizeTools } from "../marvis/tool-schema.mjs"
 import { InvalidImageError, normalizeMessages } from "../marvis/images.mjs"
@@ -634,6 +635,9 @@ export function loaderHook(input, options = {}) {
         }
 
         if (response.ok) {
+          try {
+            clearRiskBlocked(creds.openid)
+          } catch { /* 清计时失败不影响请求 */ }
           // 回显**展示名**而不是线上槽位名：插件对外声明的 id 是
           // deepseek-v4-1-flash-261017，实际发给上游的是槽位 main-auto，
           // 上游回的 model 又是 "default" —— 三种名字混在一起，宿主会误判成「换了模型」。
@@ -674,6 +678,13 @@ export function loaderHook(input, options = {}) {
           //   会让同一 provider 下的其它还有额度的账号一起被停用。
           //   4xx 才会被当成「这个账号这次不行」，按路由换下一个账号。
           //   风控本身是设备/出口级的，换账号多半也没用，但至少不会连坐。
+          //
+          // 自愈：同一账号持续被风控超过阈值（默认 15 分钟）→ 给它换一台算法生成的虚拟设备
+          let rotatedNote = ""
+          try {
+            const rot = await noteRiskBlocked(creds.openid)
+            if (rot && rot.rotated) rotatedNote = "已为该账号更换了一台虚拟设备（下次请求生效）。"
+          } catch { /* 自愈失败不影响这次的 429 */ }
           return errorResponse(
             429,
             "risk_blocked",
@@ -681,6 +692,7 @@ export function loaderHook(input, options = {}) {
               + "不是登录失效、也不是密钥错。"
               + "偶发一次交给宿主重试即可；如果连续每次都是这句，说明这台机器或出口 IP 被盯上了 —— "
               + "停几分钟别并发打，或换个网络出口。同一设备上的多个账号会一起被拦，换账号无效。"
+              + rotatedNote
               + `原始返回：${text.slice(0, 300)}`,
           )
         }

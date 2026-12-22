@@ -1,6 +1,6 @@
 {
   "name": "magpie-marvis-2api",
-  "version": "0.3.12",
+  "version": "0.3.13",
   "description": "magpie / OpenCode provider plugin for Tencent Marvis: its DeepSeek V4 Pro/Flash, Claude Opus/Sonnet 4.6, GPT-5.4, Hy3 and HY Vision models through the Marvis model gateway — no API key to paste, sign in with QQ or WeChat.",
   "type": "module",
   "main": "./index.mjs",

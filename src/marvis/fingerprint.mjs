@@ -135,11 +135,14 @@ const qimeiCache = new Map()
  * 磁盘缓存文件。放在 magpie 配置目录下，和它的其它状态放一起。
  * 重启后能直接读回来，省掉「第一次请求现申请 qimei36」的 500~700ms。
  */
-function qimeiCacheFile() {
-  const dir = process.env.MAGPIE_CONFIG
+function configDir() {
+  return process.env.MAGPIE_CONFIG
     || (process.env.XDG_CONFIG_HOME ? join(process.env.XDG_CONFIG_HOME, "magpie") : "")
     || join(process.env.HOME || "/root", ".config", "magpie")
-  return join(dir, "marvis-qimei-cache.json")
+}
+
+function qimeiCacheFile() {
+  return join(configDir(), "marvis-qimei-cache.json")
 }
 
 /** 启动时读回缓存；文件不存在或坏了就当空，不影响请求 */
@@ -217,4 +220,135 @@ function macForOpenid(openid) {
 function openidOfBusInfo(busInfo) {
   const m = /(?:^|&)originOpenID=([^&\\s]+)/.exec(String(busInfo || ""))
   return m ? m[1] : ""
+}
+
+// ——— 风控后自动换设备 ———
+//
+// 上游风控（4100404）按设备 qimei36 判。同一账号被风控持续一段时间（默认 15 分钟）
+// 仍未解封 → 给它换一台算法生成的虚拟设备（新 MAC → 新 qimei36），写回 qimei 缓存，
+// 之后 pairOf 的 ① 直接走新设备。一次成功应答就清零计时。
+//
+// 可调：MARVIS_ROTATE_AFTER_MIN（多久算"持续被风控"，默认 15）
+//       MARVIS_ROTATE_COOLDOWN_MIN（两次换设备至少间隔，默认 30）
+//       MARVIS_ROTATE_MAX_DAY（每账号 24 小时内最多换几次，默认 4）
+
+function minutesEnv(name, def) {
+  const v = Number(process.env[name])
+  return Number.isFinite(v) && v > 0 ? v * 60_000 : def * 60_000
+}
+
+const ROTATE_STATE_FILE = "marvis-risk-rotate.json"
+let _rotateState = null
+
+function rotateState() {
+  if (_rotateState) return _rotateState
+  _rotateState = {}
+  try {
+    const data = JSON.parse(readFileSync(join(configDir(), ROTATE_STATE_FILE), "utf8"))
+    if (data && typeof data === "object") _rotateState = data
+  } catch {
+    /* 没有就是空 */
+  }
+  return _rotateState
+}
+
+function saveRotateState() {
+  try {
+    const file = join(configDir(), ROTATE_STATE_FILE)
+    mkdirSync(dirname(file), { recursive: true })
+    const tmp = `${file}.tmp`
+    writeFileSync(tmp, JSON.stringify(_rotateState ?? {}, null, 2), { mode: 0o600 })
+    renameSync(tmp, file)
+  } catch {
+    /* 写不进去也没关系 */
+  }
+}
+
+/** 生成一个随机单播 MAC（hex，无分隔符）——轮换设备用 */
+function randomMac() {
+  const b = randomBytes(6)
+  b[0] = 0x02 | (b[0] & 0xfc)
+  if (!b.some((x) => x)) b[5] = 1
+  return [...b].map((x) => x.toString(16).padStart(2, "0")).join("")
+}
+
+const DAY_MS = 24 * 3600 * 1000
+
+/**
+ * 该换设备了吗？（纯函数，供单测）
+ *
+ * @param {{firstBlockedAt?: number, rotations?: number[]}} rec
+ * @param {number} now
+ * @param {{afterMs?: number, coolMs?: number, maxDay?: number}} [opts]
+ * @returns {boolean}
+ */
+export function rotationDue(rec, now, opts = {}) {
+  if (!rec || !rec.firstBlockedAt) return false
+  const afterMs = opts.afterMs ?? minutesEnv("MARVIS_ROTATE_AFTER_MIN", 15)
+  const coolMs = opts.coolMs ?? minutesEnv("MARVIS_ROTATE_COOLDOWN_MIN", 30)
+  const maxDay = opts.maxDay ?? (Number(process.env.MARVIS_ROTATE_MAX_DAY) || 4)
+  if (now - rec.firstBlockedAt < afterMs) return false
+  const recent = (rec.rotations || []).filter((t) => typeof t === "number" && now - t < DAY_MS)
+  const last = recent.length ? recent[recent.length - 1] : 0
+  if (last && now - last < coolMs) return false
+  if (recent.length >= maxDay) return false
+  return true
+}
+
+/**
+ * 这个账号这次被风控了（上游 4100404）。
+ *
+ * 首次记下时间；持续超过阈值就给它换一台虚拟设备。
+ * 成功应答后由 clearRiskBlocked() 清零。
+ *
+ * @param {string} openid
+ * @returns {Promise<{rotated: boolean}>}
+ */
+export async function noteRiskBlocked(openid) {
+  if (!openid || process.env.NODE_TEST_CONTEXT) return { rotated: false }
+  const now = Date.now()
+  const st = rotateState()
+  const rec = st[openid] || (st[openid] = { firstBlockedAt: now, rotations: [] })
+  if (!rec.firstBlockedAt) rec.firstBlockedAt = now
+  rec.lastBlockedAt = now
+
+  const recent = (Array.isArray(rec.rotations) ? rec.rotations : []).filter(
+    (t) => typeof t === "number" && now - t < DAY_MS,
+  )
+  rec.rotations = recent
+  if (!rotationDue(rec, now)) {
+    saveRotateState()
+    return { rotated: false }
+  }
+
+  const cfg = qimeiConfig()
+  if (!cfg) return { rotated: false }
+
+  try {
+    const mac = randomMac()
+    const { qimei36: q } = await generateQimei(mac, cfg)
+    if (typeof q !== "string" || !/^[0-9a-f]{36}$/i.test(q)) return { rotated: false }
+    qimeiCache.set(openid, q)
+    saveQimeiCache()
+    rec.rotations = [...recent, now]
+    rec.firstBlockedAt = now
+    rec.mac = mac
+    saveRotateState()
+    try {
+      console.error("[marvis] 风控持续 → 给账号 " + openid.slice(0, 8) + " 换了一台虚拟设备（qimei " + q.slice(0, 12) + "…）")
+    } catch { /* 没有 console 就算了 */ }
+    return { rotated: true }
+  } catch {
+    return { rotated: false }
+  }
+}
+
+/** 这个账号成功应答了：清掉它的风控计时 */
+export function clearRiskBlocked(openid) {
+  if (!openid || process.env.NODE_TEST_CONTEXT) return
+  const st = rotateState()
+  if (st[openid]) {
+    delete st[openid]
+    saveRotateState()
+  }
 }
