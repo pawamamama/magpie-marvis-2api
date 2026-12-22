@@ -51,19 +51,11 @@ magpie plugin list
 第一次对话会慢一点（约 600ms，在向上游申请设备指纹），之后每次 0.7ms，
 magpie 重启后读回磁盘缓存 3ms。
 
-### 可选：让 Windows 客户端替你出票
+### 设备指纹：算法生成，不用真机
 
-如果这台机器装了 Marvis 客户端，可以把它的 4 个文件放进插件目录的 `native/`，
-插件会优先用它们（比内置实现更快，且用的是真实设备）：
-
-```powershell
-mkdir <插件目录>\native
-copy "C:\Program Files\Tencent\Marvis\Application\<版本>\win32-native\*" <插件目录>\native\
-```
-
-需要的 4 个文件：`beacon_napi.node`、`beacon_wrapper.dll`、`beacon_sdk.dll`、`qimei.dll`。
-
-**不拷也没关系**，内置实现一样能跑。
+插件不读客户端 DLL、不读系统标识，也不用任何真机 qimei：
+每个账号一台虚拟设备（MAC 由 openid 的 sha256 派生），按它申请 qimei36 并现签 uskey。
+（以前那个把 Marvis 客户端 `native/` 目录拷进来的做法已经去掉。）
 
 ### 可选：自建出票桥
 

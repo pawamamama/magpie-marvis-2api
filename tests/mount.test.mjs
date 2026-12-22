@@ -14,9 +14,7 @@
 
 import test from "node:test"
 import assert from "node:assert/strict"
-import { readFileSync, existsSync } from "node:fs"
-import { join } from "node:path"
-import { fileURLToPath } from "node:url"
+import { readFileSync } from "node:fs"
 
 import * as entry from "../index.mjs"
 import { _internal } from "../index.mjs"
@@ -183,14 +181,12 @@ test("refresh 走串行锁（成对轮换的 token 不能被并发打掉）", ()
   assert.match(source, /metadata: \{ \.\.\.meta/)
 })
 
-test("native 目录若存在则 4 个文件必须齐全（缺一个就静默返回 null）", () => {
-  // ⚠ 4 个文件是**可选增强**，不随仓库分发（平台相关的二进制，体积大）。
-  //   目录不存在时直接跳过 —— 不能因为没装它就判测试失败。
-  const dir = fileURLToPath(new URL("../native", import.meta.url))
-  if (!existsSync(dir)) return
-  for (const f of ["beacon_napi.node", "qimei.dll", "beacon_sdk.dll", "beacon_wrapper.dll"]) {
-    assert.ok(existsSync(join(dir, f)), `native/${f} 必须齐全（else getUskey() 静默返回 null）`)
-  }
+test("设备指纹不使用 native SDK / 真机信息（一律算法生成）", () => {
+  const source = readFileSync(new URL("../src/marvis/fingerprint.mjs", import.meta.url), "utf8")
+  assert.doesNotMatch(source, /beacon_napi|beacon_sdk|native\//)
+  assert.doesNotMatch(source, /createRequire/)
+  assert.match(source, /generateQimei/)
+  assert.match(source, /macForOpenid/)
 })
 
 test("config() 合并：用户改过的值优先，插件只补缺", async () => {

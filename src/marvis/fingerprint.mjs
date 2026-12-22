@@ -3,15 +3,12 @@
 // 这两个值都是 Marvis 客户端在本地生成的设备标识，随每个请求放进
 // `Ual-Access-MarvisExt` 头里。本模块负责给出符合上游格式的值。
 //
-// 实现分两条路：
-//   1. 装了 Marvis 客户端并保留 `native/` 目录时 —— 用客户端自带的 Beacon SDK 现签；
-//   2. 否则 —— 按上游要求的格式本地生成。
+// 一律用**算法生成的虚拟设备**：按账号（openid）派生一台固定设备，
+// 向上游申请它的 qimei36，再按同一台设备现签 uskey。
+// 不使用任何真机设备信息（不读客户端 / SDK / 系统标识）。
 //
-// `native/` 目录是可选的：存在且能加载时优先使用，否则按同样的格式在本地生成。
-// 那 4 个文件是与平台相关的二进制，不随本仓库分发。
-//
-// ⚠ `qimei36` 取不到真值时返回空串，由调用方整个不发该字段 ——
-//   这个字段上游要求与设备一致，不适合用占位值冒充。
+// ⚠ qimei36 与 uskey 必须同源（同一台设备），否则上游判 403。
+//   同一 qimei36 挂多个号会被看成"一台设备批量操作"，所以按账号一台。
 
 import { randomBytes } from "node:crypto"
 import { fetchPair } from "./uskey-service.mjs"
@@ -19,69 +16,20 @@ import { mintUskey } from "./local-uskey.mjs"
 import { generateQimei } from "./qimei-client.mjs"
 import { createHash } from "node:crypto"
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs"
-import { createRequire } from "node:module"
-import { existsSync } from "node:fs"
 import { dirname, join } from "node:path"
-import { fileURLToPath } from "node:url"
-
-const require = createRequire(import.meta.url)
-
-const HERE = dirname(fileURLToPath(import.meta.url))
-/** 插件根目录下的 native/ —— 可选 */
-export const NATIVE_DIR = join(HERE, "..", "..", "native")
-
-/** 四个文件一起才工作（beacon_napi.node 靠同目录兄弟 DLL 动态加载） */
-const REQUIRED = ["beacon_napi.node", "qimei.dll", "beacon_sdk.dll", "beacon_wrapper.dll"]
-
-/** 上游 appKey —— 来自 Marvis 的 resources/.env 的 MARVIS_QIMEI_APPKEY */
-const APP_KEY = "0WIN06Y06DKV1IUQ"
-const APP_VERSION = "1.60.3300.408"
 
 /** uskey 的字节长度 */
 export const USKEY_BYTES = 376
 
-/** @type {{ getUskey: Function, getQimei: Function } | null} */
-let beacon = null
-let beaconTried = false
-
 /**
- * 尝试加载**可选**的 Beacon SDK。失败不抛、不阻塞 —— 返回 null 即走本地生成。
- * @returns {{ getUskey: Function, getQimei: Function } | null}
- */
-function tryBeacon() {
-  if (beaconTried) return beacon
-  beaconTried = true
-  try {
-    if (!REQUIRED.every((f) => existsSync(join(NATIVE_DIR, f)))) return null
-    const mod = require(join(NATIVE_DIR, "beacon_napi.node"))
-    if (mod.init({ appKey: APP_KEY, appVersion: APP_VERSION }) !== 0) return null
-    beacon = mod
-    return mod
-  } catch {
-    return null
-  }
-}
-
-/**
- * 一个 uskey。
+ * 一个 uskey（兜底用）。
  *
- * 有 native/ 且能加载 → 用 SDK 签；否则本地生成一个同长度同格式的值。
+ * 真正的出票（按虚拟设备现签）在 pairOf() 里；只有 pairOf 完全拿不到票时才用这里。
  *
  * @param {string} [businessId] 业务 id，模型网关固定 `marvis_client`
  * @returns {string}
  */
 export function uskeyOf(businessId = "marvis_client", busInfo = "", guid = "") {
-  // ⚠ 这里不再发网络请求：真正的出票（出票桥 / 本地 qimei 生成）全部收敛到
-  //   pairOf()。本函数只在 pairOf 拿不到票时做最后兜底 —— 再用 SDK，或本地随机。
-  const b = tryBeacon()
-  if (b) {
-    try {
-      const real = String(b.getUskey(businessId, { reqScene: 1, taskType: "user" }) ?? "")
-      if (real && real !== "null") return real
-    } catch {
-      /* 拿不到就落到本地生成，不阻塞请求 */
-    }
-  }
   return localUskey()
 }
 
@@ -102,32 +50,12 @@ export function syntheticUskey() {
 }
 
 /**
- * 设备 qimei36 —— **取不到真值就返回空串**。
- * 调用方据此决定要不要把该字段放进请求。
- * @returns {string} 真值或空串
+ * 设备 qimei36 —— 只在 pairOf() 拿不到时被调用：返回空串（不发该字段）。
+ * 设备值一律来自 pairOf() 的算法生成路径。
+ * @returns {string}
  */
 export function qimei36() {
-  // 只在 pairOf 已经失败时才被调用，此时没有网络兜底可走 —— 有 SDK 用 SDK，
-  // 没有就返回空串，由调用方决定不发该字段。
-  const b = tryBeacon()
-  if (!b) return ""
-  try {
-    return String(b.getQimei() ?? "")
-  } catch {
-    return ""
-  }
-}
-
-/** 当前是否在用 SDK 签指纹（诊断用） */
-export function usingNativeFingerprint() {
-  return tryBeacon() !== null
-}
-
-/** 给用户看的说明 */
-export function fingerprintHint() {
-  return usingNativeFingerprint()
-    ? "使用 native/ 里的 Beacon SDK 现签设备指纹"
-    : "本地生成设备指纹（无需 native/ 目录）"
+  return ""
 }
 
 

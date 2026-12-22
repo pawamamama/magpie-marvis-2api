@@ -12,7 +12,7 @@
 
 import { createHash, randomUUID } from "node:crypto"
 import { ACCESS_KEY, BUSINESS_ID, CLIENT, BROWSER_UA, BASE } from "../context.mjs"
-import { uskeyOf, qimei36, pairOf } from "./fingerprint.mjs"
+import { uskeyOf, pairOf } from "./fingerprint.mjs"
 
 /**
  * 模型网关要求的 `Ual-Access-MarvisExt` 值。
@@ -53,7 +53,7 @@ export async function marvisExt(acct, opts = {}) {
   // 一次拿回 uskey 与**同源**的 qimei36：v4 出票桥按 bus_info 里的 originOpenID
   // 分配设备（有真机值共用，没有则每账号一台随机设备），分开取会拿到不同设备 → 4100404。
   const pair = await pairOf(busInfo, acct.guid ?? "")
-  const qimei = pair.qimei36 || qimei36()
+  const qimei = pair.qimei36 || ""
   const uskey = pair.uskey || uskeyOf(BUSINESS_ID, busInfo, acct.guid ?? "")
   return JSON.stringify({
     ...(qimei ? { qimei36: qimei } : {}),

@@ -4,9 +4,9 @@
 // 「按本次请求上下文（bus_info）用 Beacon/Qimei SDK 现算」的值。
 // 随机字节一律 403 {"code":4100404}。
 //
-// 本机没有 Windows 的 beacon_napi.node 时，用
+// 插件按账号（openid）派生一台虚拟设备、向它申请 qimei36 并现签 uskey；
+// 出票桥（可选）:
 //   POST http://127.0.0.1:4617/uskey {"bus_info": "...", "guid": "..."}
-// 由服务端用纯 Python 算法出票。
 //
 // ⚠ 0.2.88 起全部改成 fetch（原来用 execFileSync 调 curl）：
 //   · Windows 上 curl.exe 不是一个可靠的依赖（Win10 1803 才有），

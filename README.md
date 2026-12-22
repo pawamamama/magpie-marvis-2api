@@ -173,12 +173,14 @@ POST /uskey   {"bus_info": "…", "guid": "…"}  →  {"uskey": "…", "qimei36
 
 参考实现（Python）在 `examples/uskey-service/`，只是给你对照用的，**不必部署**。
 
-**Windows** 也可以把客户端的 `beacon_napi.node` + `qimei.dll` + `beacon_sdk.dll` +
-`beacon_wrapper.dll` 放进插件目录的 `native/`，插件会优先用它们 —— 同样可选。
+设备指纹**一律算法生成**：不读客户端 DLL、不读系统标识，也不用任何真机 qimei。
+每个账号一台虚拟设备（MAC 由 openid 的 sha256 派生），向它申请 qimei36 并现签 uskey ——
+`qimei36` 与 uskey 必须同源（同一台设备），否则上游判 403；
+同一 qimei36 挂多个号会被上游看成"一台设备批量操作"，所以按账号各一台。
 
-`qimei36` 必须与 uskey 同源（同一台设备），否则上游判 403。
-有真机值时**只绑定一个账号**（首个请求方），其余账号走随机设备，不共用 ——
-同一 qimei36 挂多个号会被上游看成"一台设备批量操作"。
+某台设备的 qimei36 若被上游风控（403 4100404），换一台生成的设备即可：
+删掉 `marvis-qimei-cache.json` 里该 openid 的记录（以及出票桥的 `qimei-devices.json`），
+下一次请求会为它生成一台新设备。
 见 [docs/uskey-service.md](./docs/uskey-service.md)。
 
 ## 一个 uskey 只能用两次

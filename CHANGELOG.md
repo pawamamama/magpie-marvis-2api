@@ -1,5 +1,16 @@
 # 更新记录
 
+## 0.3.12 — 2026-12-22
+
+### 去掉真机设备指纹：设备一律算法生成
+
+- `src/marvis/fingerprint.mjs`：删除 `native/` Beacon SDK 分支（`beacon_napi.node` / `qimei.dll` / `beacon_sdk.dll` / `beacon_wrapper.dll`）、`tryBeacon()`、`usingNativeFingerprint()`、`fingerprintHint()`
+- `uskeyOf()` 只返回本地随机兜底；`qimei36()` 只在 pairOf 拿不到票时返回空串
+- `src/marvis/protocol.mjs`：`marvisExt` 不再回退到 SDK 的 qimei（只取 `pairOf` 的结果）
+- 设备 = 按 openid 派生的虚拟设备（`macForOpenid` → `generateQimei` → `mintUskey`）；不再使用真机 qimei
+- 文档：README、docs/install.md 去掉「拷 `native/` 用客户端出票」的说明
+- 测试：原 native 目录测试改为断言指纹模块不含 native/beacon 引用
+
 ## 0.3.11 — 2026-12-22
 
 ### 修正文档与错误提示
