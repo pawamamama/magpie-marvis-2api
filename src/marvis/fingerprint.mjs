@@ -228,8 +228,8 @@ function openidOfBusInfo(busInfo) {
 // 仍未解封 → 给它换一台算法生成的虚拟设备（新 MAC → 新 qimei36），写回 qimei 缓存，
 // 之后 pairOf 的 ① 直接走新设备。一次成功应答就清零计时。
 //
-// 可调：MARVIS_ROTATE_AFTER_MIN（多久算"持续被风控"，默认 15）
-//       MARVIS_ROTATE_COOLDOWN_MIN（两次换设备至少间隔，默认 30）
+// 可调：MARVIS_ROTATE_AFTER_MIN（多久算"持续被风控"，默认 60）
+//       MARVIS_ROTATE_COOLDOWN_MIN（两次换设备至少间隔，默认 60）
 //       MARVIS_ROTATE_MAX_DAY（每账号 24 小时内最多换几次，默认 4）
 
 function minutesEnv(name, def) {
@@ -284,8 +284,8 @@ const DAY_MS = 24 * 3600 * 1000
  */
 export function rotationDue(rec, now, opts = {}) {
   if (!rec || !rec.firstBlockedAt) return false
-  const afterMs = opts.afterMs ?? minutesEnv("MARVIS_ROTATE_AFTER_MIN", 15)
-  const coolMs = opts.coolMs ?? minutesEnv("MARVIS_ROTATE_COOLDOWN_MIN", 30)
+  const afterMs = opts.afterMs ?? minutesEnv("MARVIS_ROTATE_AFTER_MIN", 60)
+  const coolMs = opts.coolMs ?? minutesEnv("MARVIS_ROTATE_COOLDOWN_MIN", 60)
   const maxDay = opts.maxDay ?? (Number(process.env.MARVIS_ROTATE_MAX_DAY) || 4)
   if (now - rec.firstBlockedAt < afterMs) return false
   const recent = (rec.rotations || []).filter((t) => typeof t === "number" && now - t < DAY_MS)

@@ -11,20 +11,20 @@ test("刚被风控不久：不换设备", () => {
   assert.equal(rotationDue({ firstBlockedAt: now, rotations: [] }, now + 5 * MIN), false)
 })
 
-test("持续被风控超过阈值（默认 15 分钟）：换设备", () => {
+test("持续被风控超过阈值（默认 60 分钟）：换设备", () => {
   const now = 1_000_000_000
-  assert.equal(rotationDue({ firstBlockedAt: now, rotations: [] }, now + 16 * MIN), true)
+  assert.equal(rotationDue({ firstBlockedAt: now, rotations: [] }, now + 61 * MIN), true)
 })
 
-test("刚换过设备（冷却期内）：不再换", () => {
+test("刚换过设备（冷却期内 60 分钟）：不再换", () => {
   const now = 1_000_000_000
-  const rec = { firstBlockedAt: now - 60 * MIN, rotations: [now - 10 * MIN] }
+  const rec = { firstBlockedAt: now - 120 * MIN, rotations: [now - 30 * MIN] }
   assert.equal(rotationDue(rec, now), false)
 })
 
 test("冷却期过后：可以再换", () => {
   const now = 1_000_000_000
-  const rec = { firstBlockedAt: now - 60 * MIN, rotations: [now - 31 * MIN] }
+  const rec = { firstBlockedAt: now - 120 * MIN, rotations: [now - 61 * MIN] }
   assert.equal(rotationDue(rec, now), true)
 })
 
