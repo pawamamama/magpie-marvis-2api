@@ -66,7 +66,7 @@ magpie accounts          # ● marvis 账号1  令牌用量 24% …
 
 | | |
 |---|---|
-| **模型** | DeepSeek V4.1 Flash（主路由 + 防降级路由 + official，都能识图）、Hy4 / Hy4 flash、Hy3 preview、HY-Vision 2.0 instruct、5 个 auto 路由、混元 / 其它 —— **共 22 个模型槽位（含 1 个文生图模型）**（Claude/GPT 三个槽位免费号无权限，照常列出、调用回 4130001；完整表见下方「模型命名」） |
+| **模型** | DeepSeek V4.1 Flash（主路由 + 防降级路由 + official，都能识图）、Hy4 / Hy4 flash、Hy3 preview、HY-Vision 2.0 instruct、5 个 auto 路由、混元 / 其它 —— **共 23 个模型槽位（含 1 个文生图模型）**（Claude/GPT 三个槽位免费号无权限，照常列出、调用回 4130001；完整表见下方「模型命名」） |
 | **额度** | 一个号每天 1000 万**计费** token（缓存免费 + 输入输出五折，实际能跑 2000 万～5000 万+） |
 | **流式** | ✅ SSE 逐 token |
 | **思考** | ✅ `reasoning_content` 可见 |
@@ -317,6 +317,7 @@ magpie accounts                   # ● 在岗  ○ 待命（前面的用完自�
 | `DeepSeek-V4.1flash-1017` | `deepseek-v4.1-flash-external` | `deepseek-v4.1-flash-external` |
 | `Deepseek-V4.1flash-261017` | `deepseek-v4-pro-external` | `deepseek-v4.1-flash-external` |
 | `deepseek-v4flash-260731` | `hy3-preview-agent` | `deepseek-v4-flash-volcengine` |
+| `deepseek-v4-flash-volcengine` | 同名（2026-12-22 新增）| 同名（纯文本；给图会瞎猜/挂起）|
 | `Hy4 flash` | `hy3-preview-agent-real` | `hy4-flash` |
 | `HY-Vision-2.0-instruct` | `hunyuan-turbos-vision` | `HY-Vision-2.0-instruct` |
 | `hunyuan-2.0-instruct-20251111` | 同名 | 响应体**没有** `model` 字段（可用，回 Hello） |

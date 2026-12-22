@@ -1,5 +1,13 @@
 # 更新记录
 
+## 0.3.18 — 2026-12-22
+
+### 新增槽位 `deepseek-v4-flash-volcengine`
+
+- 与 `hy3-preview-agent`（显示名 `deepseek-v4flash-260731`）同一个真实模型，另一个入口
+- 实测 200、响应 model 同名；纯文本（给图片会瞎猜颜色 / 挂住），不含 vision 声明
+- 模型表 22 → 23 条（尾部追加）
+
 ## 0.3.17 — 2026-12-22
 
 ### 裸 code 粘贴登录兜底 + 读上游 marvis-actual-model 头

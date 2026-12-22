@@ -138,6 +138,12 @@ const TABLE = [
   //    （HOOKS 十一之三「插件供图」）。slot 只是占位，上游文生图接口不认模型名。
   //    在对话里选它会得到本地 404（loader 拦截，见 src/hooks/loader.mjs）。
   ["marvis-image", "marvis-image", 8192, { imageOutput: true }],
+
+  // ── 2026-12-22 新槽位：deepseek-v4-flash-volcengine
+  //    与 hy3-preview-agent（显示名 deepseek-v4flash-260731）是同一个真实模型，只是另一个入口。
+  //    实测（HK，2026-12-22 19:4x）：槽位 → 200，响应 model = deepseek-v4-flash-volcengine。
+  //    ⚠ 纯文本：给图片会瞎猜颜色或干脆挂住（2x2 蓝图 40s 超时），不要当视觉模型用。
+  ["deepseek-v4-flash-volcengine", "deepseek-v4-flash-volcengine", 1_000_000, { reasoning: true, tools: true, efforts: ["low", "high", "max"] }],
 ]
 
 /** 图像生成模型的槽位/显示名（同一字符串）：magpie 按 id 里的 "image" 识别插件供图 */
