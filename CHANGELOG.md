@@ -1,5 +1,15 @@
 # 更新记录
 
+## 0.3.19 — 2026-12-22
+
+### 4100404 本地冷却（设备级 fail-fast）
+
+- 收到 4100404 后，插件在本地挡一段时间，**冷却期内不再向 Marvis 上游发请求**（直接 429 + `Retry-After`）
+- 梯子：第一次 10 分钟 → 20 → 40 → 80 → 封顶 120 分钟；一轮内重复不升级；一次成功应答清零
+- 换设备成功时也清零（新设备从第一档重新算）；状态文件 `marvis-risk-cooldown.json`
+- 可调：`MARVIS_COOLDOWN_FIRST_MIN` / `MARVIS_COOLDOWN_MAX_MIN` / `MARVIS_COOLDOWN_DISABLE=1`
+- 测试 186 → 192（新增 tests/cooldown.test.mjs 6 条）
+
 ## 0.3.18 — 2026-12-22
 
 ### 新增槽位 `deepseek-v4-flash-volcengine`

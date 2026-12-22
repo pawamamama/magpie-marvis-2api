@@ -11,7 +11,7 @@
 
 import { BASE_V1, DEFAULT_MODEL, DISPLAY_BY_SLOT, PROVIDER, canonicalModelId, isUnavailableModel, FIRST_LINE_OPTION_KEY, KNOWN_WIRE_MODELS, IMAGE_SLOT } from "../context.mjs"
 import { llmHeaders } from "../marvis/protocol.mjs"
-import { noteRiskBlocked, clearRiskBlocked } from "../marvis/fingerprint.mjs"
+import { noteRiskBlocked, clearRiskBlocked, riskCooldownLeft, noteRiskCooldown, clearRiskCooldown } from "../marvis/fingerprint.mjs"
 import { ImageError, generateImages } from "../marvis/image.mjs"
 import { normalizeTools } from "../marvis/tool-schema.mjs"
 import { InvalidImageError, normalizeMessages } from "../marvis/images.mjs"
@@ -624,6 +624,20 @@ export function loaderHook(input, options = {}) {
           return modelUnavailableResponse(unavailableModel)
         }
 
+        // 设备级本地冷却：4100404 之后的一段时间里不再向 Marvis 上游发请求（越打越狠），
+        // 直接 429 + Retry-After 让宿主换号/等。冷却梯子见 fingerprint.mjs 的注释。
+        const coolLeft = riskCooldownLeft(creds.openid)
+        if (coolLeft > 0) {
+          const secs = Math.max(1, Math.ceil(coolLeft / 1000))
+          return errorResponse(
+            429,
+            "risk_blocked",
+            `上游风控拦截（4100404）后的本地冷却中，还有约 ${Math.ceil(coolLeft / 60000)} 分钟`
+              + "（冷却期内不再向 Marvis 上游发请求）。已交给宿主换下一个账号或稍后再试。",
+            { "retry-after": String(secs) },
+          )
+        }
+
         let response
         try {
           response = await callUpstream(body)
@@ -637,6 +651,7 @@ export function loaderHook(input, options = {}) {
         if (response.ok) {
           try {
             clearRiskBlocked(creds.openid)
+            clearRiskCooldown(creds.openid)
           } catch { /* 清计时失败不影响请求 */ }
           // 回显**展示名**而不是线上槽位名：插件对外声明的 id 是
           // deepseek-v4-1-flash-261017，实际发给上游的是槽位 main-auto，
@@ -697,10 +712,21 @@ export function loaderHook(input, options = {}) {
           //
           // 自愈：同一账号持续被风控超过阈值（默认 15 分钟）→ 给它换一台算法生成的虚拟设备
           let rotatedNote = ""
+          /** @type {Record<string,string>} */
+          let riskHeaders = {}
           try {
             const rot = await noteRiskBlocked(creds.openid)
-            if (rot && rot.rotated) rotatedNote = "已为该账号更换了一台虚拟设备（下次请求生效）。"
-          } catch { /* 自愈失败不影响这次的 429 */ }
+            if (rot && rot.rotated) {
+              rotatedNote = "已为该账号更换了一台虚拟设备（下次请求生效）。"
+              clearRiskCooldown(creds.openid) // 新设备 → 冷却梯子从第一档重新算
+            } else {
+              const cd = noteRiskCooldown(creds.openid)
+              if (cd.ms > 0) {
+                rotatedNote = `本地冷却 ${Math.round(cd.ms / 60000)} 分钟（期间不再向上游发请求）。`
+                riskHeaders = { "retry-after": String(Math.max(1, Math.ceil(cd.ms / 1000))) }
+              }
+            }
+          } catch { /* 冷却/自愈失败不影响这次的 429 */ }
           return errorResponse(
             429,
             "risk_blocked",
@@ -710,6 +736,7 @@ export function loaderHook(input, options = {}) {
               + "停几分钟别并发打，或换个网络出口。同一设备上的多个账号会一起被拦，换账号无效。"
               + rotatedNote
               + `原始返回：${text.slice(0, 300)}`,
+            riskHeaders,
           )
         }
         if (MODEL_ISSUE.test(text) || response.status === 404) {

@@ -352,3 +352,95 @@ export function clearRiskBlocked(openid) {
     saveRotateState()
   }
 }
+
+// ── 设备级本地冷却（4100404 之后本地挡一段时间，不再打上游）──────────────
+//
+// 照社区 pigman18 的梯子：第一次 4100404 冷却 10 分钟；上一轮冷却结束之后再次 4100404 →
+// 翻倍（20 / 40 / 80），封顶 120 分钟；一轮冷却内重复（本来就发不出门）不升级。
+// 一次成功应答（2xx）→ 清掉整条记录（回到 10 分钟）；换设备成功（新设备）也清掉。
+//
+// 为什么要本地挡：上游按设备/出口 IP 风控，越打越狠；冷却期内宁可让宿主换号/等待。
+// 可调：MARVIS_COOLDOWN_FIRST_MIN（默认 10）、MARVIS_COOLDOWN_MAX_MIN（默认 120）、
+//       MARVIS_COOLDOWN_DISABLE=1 关掉本地冷却（测试用）
+
+const COOLDOWN_FILE = "marvis-risk-cooldown.json"
+let _cooldownState = null
+
+function cooldownState() {
+  if (_cooldownState) return _cooldownState
+  _cooldownState = {}
+  try {
+    const data = JSON.parse(readFileSync(join(configDir(), COOLDOWN_FILE), "utf8"))
+    if (data && typeof data === "object") _cooldownState = data
+  } catch {
+    /* 没有就是空 */
+  }
+  return _cooldownState
+}
+
+function saveCooldownState() {
+  try {
+    const file = join(configDir(), COOLDOWN_FILE)
+    mkdirSync(dirname(file), { recursive: true })
+    const tmp = `${file}.tmp`
+    writeFileSync(tmp, JSON.stringify(_cooldownState ?? {}, null, 2), { mode: 0o600 })
+    renameSync(tmp, file)
+  } catch {
+    /* 写不进去也没关系 */
+  }
+}
+
+/**
+ * 冷却梯子：第 step 次（0 起）的毫秒数 —— 10 / 20 / 40 / 80 / 120（封顶）分钟。
+ * 纯函数，供单测。
+ */
+export function cooldownMsForStep(step, opts = {}) {
+  const firstMs = opts.firstMs ?? minutesEnv("MARVIS_COOLDOWN_FIRST_MIN", 10)
+  const maxMs = opts.maxMs ?? minutesEnv("MARVIS_COOLDOWN_MAX_MIN", 120)
+  const n = Math.max(0, Math.min(10, Number(step) || 0))
+  return Math.min(firstMs * 2 ** n, maxMs)
+}
+
+/** 这个账号现在还在冷却里吗？返回剩余毫秒（0 = 没在冷却） */
+export function riskCooldownLeft(openid, now = Date.now()) {
+  if (!openid) return 0
+  if (process.env.MARVIS_COOLDOWN_DISABLE === "1") return 0
+  if (process.env.NODE_TEST_CONTEXT && !process.env.MARVIS_COOLDOWN_TEST) return 0
+  const st = _cooldownState || cooldownState()
+  const rec = st[openid]
+  if (!rec || typeof rec.until !== "number") return 0
+  return Math.max(0, rec.until - now)
+}
+
+/**
+ * 记一次 4100404：开始或升级冷却。返回 { ms, until, step }。
+ * 还在本轮冷却里（now < until）→ 不升级，只返回剩余（正常流程里到不了这儿，请求先被挡了）。
+ */
+export function noteRiskCooldown(openid, now = Date.now()) {
+  if (!openid) return { ms: 0, until: 0, step: 0 }
+  if (process.env.MARVIS_COOLDOWN_DISABLE === "1") return { ms: 0, until: 0, step: 0 }
+  if (process.env.NODE_TEST_CONTEXT && !process.env.MARVIS_COOLDOWN_TEST) return { ms: 0, until: 0, step: 0 }
+  const st = cooldownState()
+  const prev = st[openid]
+  let step = 0
+  if (prev && typeof prev.until === "number") {
+    if (now < prev.until) {
+      return { ms: prev.until - now, until: prev.until, step: Number(prev.step) || 0 }
+    }
+    step = (Number(prev.step) || 0) + 1
+  }
+  const ms = cooldownMsForStep(step)
+  const until = now + ms
+  st[openid] = { until, step, at: now }
+  saveCooldownState()
+  return { ms, until, step }
+}
+
+/** 成功应答（或换了新设备）后清掉这个账号的冷却 */
+export function clearRiskCooldown(openid) {
+  if (!openid) return
+  const st = cooldownState()
+  if (!(openid in st)) return
+  delete st[openid]
+  saveCooldownState()
+}

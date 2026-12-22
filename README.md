@@ -238,8 +238,14 @@ magpie accounts                   # ● 在岗  ○ 待命（前面的用完自�
 | `risk_blocked` | 403 + `4100404`「请求被风控拦截」 | 设备指纹 / 出口 IP / 请求量 触发的风控；**调低每分钟请求数**、换出口、或等 |
 | `quota_exhausted` | 402 / `3000001` | 该账号当天令牌额度用完 |
 
+**本地冷却（0.3.19+）**：一旦吃了 `4100404`，插件**在本地挡一段时间、期间不再向 Marvis 上游发请求**
+（返回 429 + `Retry-After`，让宿主换号或等待）。梯子：第一次 **10 分钟**，上一轮冷却结束后再被风控
+就翻倍（20 / 40 / 80），封顶 **120 分钟**；一次成功应答就清零整条记录（回到 10 分钟）。
+（`MARVIS_COOLDOWN_FIRST_MIN` / `MARVIS_COOLDOWN_MAX_MIN` 可调；`MARVIS_COOLDOWN_DISABLE=1` 关掉。）
+状态文件 `<magpie 配置目录>/marvis-risk-cooldown.json`。
+
 **自动换设备（0.3.13+）**：同一账号连续被 `4100404` 超过 **120 分钟** 仍未解封，插件会自动给它
-换一台算法生成的虚拟设备（新 MAC → 新 qimei36），一次成功应答就清零计时。
+换一台算法生成的虚拟设备（新 MAC → 新 qimei36），一次成功应答就清零计时；换完新设备的冷却梯子从头算。
 （`MARVIS_ROTATE_AFTER_MIN` / `MARVIS_ROTATE_COOLDOWN_MIN` / `MARVIS_ROTATE_MAX_DAY` 可调。）
 
 ## 并发（concurrency）
