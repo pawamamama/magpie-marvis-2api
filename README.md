@@ -148,6 +148,8 @@ magpie plugin login marvis
 - **QQ / 微信登录（粘贴回调地址）**：magpie 跑在**没有浏览器、没有显示**的地方（NAS 容器、Linux 服务器、
   Docker/WSL）时用这条——授权页在你自己的浏览器里打开，登录完把地址栏那条
   `…marvis_oauth?login_type=…&code=…&state=…` 整条粘贴回 magpie 的输入框即可
+  - 若宿主只把从回调里抽出的**裸 code** 传回来（`state` 被剥掉，例如 agent2api 3.7.4），
+    插件会用这次 `authorize()` 暂存的 `state`/`guid` 兜底（30 分钟内有效、用一次即作废），一样能登
 
 ## 设备指纹（上游要求每次现签，插件自动完成）
 
@@ -405,6 +407,8 @@ Start-ScheduledTask -TaskName "MarvisSyncServed_0630"  # 立刻试一次
 1. **带连字符的 `deepseek-v4-1-flash-261017` 只是展示名**，拿去当 `model` 会 400。
    可传的是**带点号的** `deepseek-v4.1-flash-external`。
 2. **`main-auto` 是入口路由**，它只回 `"default"` —— 光看响应看不出实际跑的是什么。
+   上游响应头 `marvis-actual-model` 会写这次真正落到的模型（0.3.17 起插件把它透出为响应头
+   `x-marvis-actual-model`，落点跟请求槽位不一致时日志里也会打一行 `[marvis] 实际落点：… → …`）。
 3. **`bus_info` 里的 `model` 必须和请求体的 `model` 一字不差**，否则 403 `4100404`。
    插件已经保证这一点；手工拼请求的人容易踩。
 

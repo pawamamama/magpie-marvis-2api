@@ -226,3 +226,30 @@ test("pastedInputOf：优先取带 code 的那个参数", () => {
   assert.equal(pastedInputOf(CODE, ""), CODE)
   assert.equal(pastedInputOf(undefined, undefined), "")
 })
+
+test("宿主只传裸 code（state 被剥掉）也能登录：用最近一次 authorize 暂存的 guid 兜底", async () => {
+  const s = stubFetch()
+  try {
+    const m = manual("QQ")
+    const r = await m.authorize()
+    const auth = await r.callback(CODE)
+    assert.equal(auth.type, "success")
+    assert.equal(auth.access, "TOKEN_abc123")
+    assert.match(auth.metadata.guid, /^[0-9a-f]{32}$/)
+  } finally {
+    s.restore()
+  }
+})
+
+test("裸 code 只能换一次（暂存被消费后，再贴同一条会报错）", async () => {
+  const s = stubFetch()
+  try {
+    const m = manual("QQ")
+    const r = await m.authorize()
+    const auth = await r.callback(CODE)
+    assert.equal(auth.type, "success")
+    await assert.rejects(() => r.callback(CODE), /没有 state|登录流程已失效/)
+  } finally {
+    s.restore()
+  }
+})

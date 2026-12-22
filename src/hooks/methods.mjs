@@ -47,6 +47,17 @@ const pendingDevices = createDeviceRegistry()
  */
 const pendingManual = createDeviceRegistry({ ttlMs: 30 * 60_000 })
 
+/**
+ * 最近一次手动粘贴登录的 state / guid（裸 code 兜底）。
+ *
+ * ⚠ 有的宿主（如 agent2api 3.7.4）在 method:"code" 的回调里只把从回调地址里抽出来的
+ *   **裸 code** 传回来（state 被剥掉）—— 这样就没法用 state 去查 pendingManual。
+ *   所以 authorize() 时顺手记下最近一次（30 分钟有效，take 过即作废），
+ *   粘贴内容里没有 state 时用它兜底。
+ */
+const MANUAL_FALLBACK_TTL_MS = 30 * 60_000
+let lastManual = { state: "", guid: "", at: 0 }
+
 /** 回调地址判据：跳到 marvis_oauth 且带 code= */
 const CALLBACK = /marvis_client_login\/marvis_oauth\?[^#]*\bcode=/i
 
@@ -203,7 +214,9 @@ function manualPasteLogin(loginType, label, instructions) {
     async authorize() {
       const guid = newDeviceGuid()
       const url = authorizeUrl(loginType, guid)
-      pendingManual.remember(stateOfUrl(url) || guid, guid)
+      const state = stateOfUrl(url) || guid
+      pendingManual.remember(state, guid)
+      lastManual = { state, guid, at: Date.now() }
       return {
         url,
         method: "code",
@@ -222,15 +235,28 @@ function manualPasteLogin(loginType, label, instructions) {
               "粘贴的内容里没有 code：请把地址栏里那条 `…marvis_oauth?login_type=…&code=…&state=…` 整条复制。",
             )
           }
-          const state = stateOf(pasted)
-          if (!state) {
-            throw new Error("粘贴的内容里没有 state：请重新复制地址栏里那条回调地址。")
-          }
-          // 微信的 state 本身就是 guid，QQ 的只能靠 authorize() 那次暂存
-          const guid =
-            pendingManual.take(state) || (loginType === "WX" && /^[0-9a-f]{32}$/i.test(state) ? state : "")
-          if (!guid) {
-            throw new Error("登录流程已失效（找不到这次登录的设备标识）。请重新点一次登录。")
+          const state0 = stateOf(pasted)
+          let state = state0
+          let guid = ""
+          if (state0) {
+            // 微信的 state 本身就是 guid，QQ 的只能靠 authorize() 那次暂存
+            guid =
+              pendingManual.take(state0) || (loginType === "WX" && /^[0-9a-f]{32}$/i.test(state0) ? state0 : "")
+            if (!guid) {
+              throw new Error("登录流程已失效（找不到这次登录的设备标识）。请重新点一次登录。")
+            }
+          } else {
+            // 宿主只传了裸 code（state 被剥掉）→ 用 authorize() 时暂存的最近一条兜底
+            if (lastManual.state && Date.now() - lastManual.at <= MANUAL_FALLBACK_TTL_MS) {
+              const g = pendingManual.take(lastManual.state)
+              if (g) {
+                state = lastManual.state
+                guid = g
+              }
+            }
+            if (!guid) {
+              throw new Error("粘贴的内容里没有 state：请重新复制地址栏里那条回调地址。")
+            }
           }
           try {
             const acct = await withProfile(await parseCallback(pasted, "", { loginType, guid }), loginType)

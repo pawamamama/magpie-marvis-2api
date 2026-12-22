@@ -847,3 +847,31 @@ test("text 留空 / 选项形状不对 → 用内置兜底句，绝不让请求�
     }
   }
 })
+
+test("上游响应头 marvis-actual-model 透出为 x-marvis-actual-model（实际落点）", async () => {
+  const s = stubFetch(
+    () =>
+      new Response(
+        JSON.stringify({
+          id: "chatcmpl-test",
+          object: "chat.completion",
+          model: "deepseek-v4.1-flash-official",
+          choices: [{ index: 0, message: { role: "assistant", content: "pong" }, finish_reason: "stop" }],
+        }),
+        {
+          status: 200,
+          headers: { "content-type": "application/json", "marvis-actual-model": "deepseek-v4.1-flash-official" },
+        },
+      ),
+  )
+  try {
+    const req = requestFor("DeepSeek-V4.1flash-1017")
+    const res = await (await loaderOf()).fetch(req.url, req.init)
+    assert.equal(res.status, 200)
+    assert.equal(res.headers.get("x-marvis-actual-model"), "deepseek-v4.1-flash-official")
+    const out = await res.json()
+    assert.equal(out.choices[0].message.content, "pong")
+  } finally {
+    s.restore()
+  }
+})

@@ -646,7 +646,23 @@ export function loaderHook(input, options = {}) {
           // `hy4-flash`），也可能是不含模型信息的占位符（`"default"`）。后者才需要回显，
           // 前者是**真实信号**（说明这个槽位背后换了模型），必须原样透传，不能被我们抹掉。
           const shown = wire ? (DISPLAY_BY_SLOT[wire] ?? canonicalModelId(wire)) : null
-          return echoRequestedModel(normalizeStreaming(response), shown || wire)
+          // 上游响应头 marvis-actual-model 会写这次真正落到的模型（尤其 main-auto 这种动态路由）。
+          // 读出来：落点跟请求的槽位不一样就在日志里记一行，并透出 x-marvis-actual-model 给客户端。
+          const actualModel = String(response.headers.get("marvis-actual-model") || "").trim()
+          if (actualModel && wire && actualModel !== wire) {
+            try {
+              console.error(`[marvis] 实际落点：${wire} → ${actualModel}`)
+            } catch { /* 没有 console 就算了 */ }
+          }
+          const out = echoRequestedModel(normalizeStreaming(response), shown || wire)
+          if (!actualModel) return out
+          try {
+            const hs = new Headers(out.headers)
+            hs.set("x-marvis-actual-model", actualModel)
+            return new Response(out.body, { status: out.status, statusText: out.statusText, headers: hs })
+          } catch {
+            return out
+          }
         }
 
         // —— 错误分流：只读 **错误** 的 body（成功响应绝不读，见文件头 ⚠）——

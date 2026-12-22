@@ -1,5 +1,16 @@
 # 更新记录
 
+## 0.3.17 — 2026-12-22
+
+### 裸 code 粘贴登录兜底 + 读上游 marvis-actual-model 头
+
+- `src/hooks/methods.mjs`：手动粘贴登录 `authorize()` 时记下最近一次的 state/guid（30 分钟），
+  宿主只传裸 `code`（把 state 剥掉，如 agent2api 3.7.4）时用它兜底完成换票
+  （参考 gelang520/magpie-marvis-plus 0.3.3 的同类修复）
+- `src/hooks/loader.mjs`：成功响应读上游 `marvis-actual-model` 头 —— 透出为响应头
+  `x-marvis-actual-model`，落点与请求槽位不一致时日志打 `[marvis] 实际落点：… → …`
+- 测试：裸 code 登录（含只能换一次）+ x-marvis-actual-model 透出两例
+
 ## 0.3.16 — 2026-12-22
 
 ### 文档：429 风控与单账号每分钟请求数（maxRPM）注意事项
