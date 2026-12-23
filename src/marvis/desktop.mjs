@@ -35,23 +35,47 @@ export async function desktopAvailable() {
 }
 
 /**
+ * `tasklist /FO CSV /NH` 的输出 → PID 列表。**纯函数，便于离线测试。**
+ *
+ * ⚠ 必须逐行解析：CSV 是 5 列（"名","PID","会话","会话号","内存"）。
+ *   原来用 /"[^"]+","(\d+)"/g 全局匹配，会跨行把上一行的 PID 列和下一行的名字列
+ *   串起来，凭空产生假 PID `1`（实测：9 个真 PID 之外多抓出 9 个 `1`）。
+ *
+ * @param {string} out tasklist 的 CSV 输出
+ * @returns {number[]}
+ */
+export function parseTasklistPids(out) {
+  const pids = []
+  for (const line of String(out ?? "").split(/\r?\n/)) {
+    const cols = line.match(/"([^"]*)"/g)
+    if (!cols || cols.length < 2) continue
+    const pid = Number(cols[1].slice(1, -1))
+    // PID 1 在 Windows 上不可能是用户进程；0/4 是 Idle/System，一律排除
+    if (Number.isFinite(pid) && pid > 4) pids.push(pid)
+  }
+  return pids
+}
+
+/**
  * 列出所有可能持有登录态的进程 PID。
  *
- * ⚠ 两个进程都要扫：
+ * ⚠ 四个进程都要扫（客户端 1.60.38 起进程树变多了）：
  *   · `Marvis.exe`（Electron 主进程）持有 **Chromium cookie**（`accesstoken=` 那串）
  *   · `MarvisAgent.exe`（Python agent）持有 `Ual-Access-Access-Token` 请求头
- * 只扫一个会漏 —— 实测 `Marvis.exe` 有 3 个实例，cookie 只在其中一个里。
+ *   · `MarvisHost.exe`（1.60.38 起的 gateway 子进程）
+ *   · `sandbox_launcher.exe`（1.60.38 起的 agent-core 启动器）
+ * 只扫一个会漏 —— 实测 `Marvis.exe` 有 6 个实例，cookie 只在其中一个里。
  */
 function findPids() {
   const pids = []
-  for (const name of ["Marvis.exe", "MarvisAgent.exe"]) {
+  for (const name of ["Marvis.exe", "MarvisAgent.exe", "MarvisHost.exe", "sandbox_launcher.exe"]) {
     try {
       const out = execFileSync("tasklist", ["/FI", `IMAGENAME eq ${name}`, "/FO", "CSV", "/NH"], {
         encoding: "utf8",
         windowsHide: true,
         timeout: 10_000,
       })
-      for (const m of out.matchAll(/"[^"]+","(\d+)"/g)) pids.push(Number(m[1]))
+      pids.push(...parseTasklistPids(out))
     } catch {
       /* 没装 / 没跑 */
     }
@@ -218,22 +242,37 @@ export function parseLoginState(text) {
   // 形态 1：cookie 串
   // ⚠ guid 优先从**同一段内存**里取 —— 服务端按 (openid, guid, token) 三元组校验，
   //   注册表里的值理论上一致，但内存里的这份才是这个 token 真正绑定的那个。
-  const cookie = /openid=([0-9A-Fa-f]{16,64});\s*accesstoken=([^;\s]+);\s*(?:refreshtoken=([^;\s]+);\s*)?(?:logintype=([A-Za-z]+))?/
+  //
+  // ⚠⚠ 字段**不保证相邻**：客户端 1.60.38 实测的内存串是
+  //   `openid=<32>; nickname=<…>; head_img_url=http://thirdqq…; …; accesstoken=<30>; refreshtoken=<32>;`
+  //   原来要求 `openid=…;` 紧接 `accesstoken=`，导致登录态就在内存里也匹配不上。
+  //   所以中间允许最多 20 个其它 cookie（`[^;]*;` 重复）。
+  const cookie =
+    /openid=([0-9A-Fa-f]{16,64});\s*(?:[^;]*;\s*){0,20}?accesstoken=([^;\s]+);\s*(?:[^;]*;\s*){0,20}?refreshtoken=([^;\s]+)/
   let m = cookie.exec(text)
+  // 没有 refreshtoken 的也要认：access/refresh 中间允许再隔若干 cookie
+  if (!m) {
+    const noRefresh =
+      /openid=([0-9A-Fa-f]{16,64});\s*(?:[^;]*;\s*){0,20}?accesstoken=([^;\s]+)/
+    const m2 = noRefresh.exec(text)
+    if (m2) m = m2
+  }
   if (m) {
     const expire = /access_token_expire_time=(\d{10})/.exec(text)
-    const memGuid = /guid=([0-9a-fA-F]{32})/.exec(text)
+    const memGuid = /\bguid=([0-9a-fA-F]{32})/.exec(text)
+    // ⚠ logintype 不再在捕获组里（新正则允许字段间隔），单独找。
+    //   缺失时按 QQ 算：本机账号就是 QQ（QC），写错成微信会让 TTL 变 2 小时。
+    const loginTypeRaw = /logintype=([A-Za-z]+)/.exec(text)?.[1] ?? ""
+    const loginType = /^WX/i.test(loginTypeRaw) ? "2" : "1"
     return {
       openid: m[1],
       accessToken: m[2],
       refreshToken: m[3] || undefined,
-      loginType: /^WX/i.test(m[4] ?? "") ? "2" : "1",
+      loginType,
       guid: memGuid ? memGuid[1].toLowerCase() : guid,
       // cookie 里带 logintype，拿不到真实 expires_in 时按登录方式兜底
       // （微信只有 2 小时，共用 30 天会让微信账号 2 小时后 401）
-      expiresAt: expire
-        ? Number(expire[1]) * 1000
-        : Date.now() + ttlFor(/^WX/i.test(m[4] ?? "") ? "2" : "1"),
+      expiresAt: expire ? Number(expire[1]) * 1000 : Date.now() + ttlFor(loginType),
     }
   }
 

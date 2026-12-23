@@ -96,7 +96,7 @@ magpie plugin login marvis
 ```
 1. Marvis 账号（浏览器登录）      ← 本机有桌面，自动开浏览器
 2. Marvis 账号（粘贴回调地址）    ← 服务器 / 容器 / 无显示环境
-3. 从本机 Marvis 导入（需已安装）  ← 仅 Windows
+3. 从本机 Marvis 导入（需已安装）  ← 仅 Windows（客户端 1.60.38+ 需管理员权限运行）
 ```
 
 选 **2** 时它打印一条 `https://…/portal#/login?...`：
